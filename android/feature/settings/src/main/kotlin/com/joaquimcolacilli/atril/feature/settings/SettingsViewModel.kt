@@ -9,9 +9,11 @@ import com.joaquimcolacilli.atril.core.data.PairingRepository
 import com.joaquimcolacilli.atril.core.data.SessionRepository
 import com.joaquimcolacilli.atril.core.data.SessionState
 import com.joaquimcolacilli.atril.core.data.SettingsStore
+import com.joaquimcolacilli.atril.core.data.di.ApplicationScope
 import com.joaquimcolacilli.atril.core.designsystem.LiveMetrics
 import com.joaquimcolacilli.atril.core.model.ShowStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -28,6 +30,7 @@ class SettingsViewModel
         private val hosts: HostStore,
         private val pairing: PairingRepository,
         private val sessions: SessionRepository,
+        @param:ApplicationScope private val applicationScope: CoroutineScope,
     ) : ViewModel() {
         val settings: StateFlow<LiveSettings> =
             settingsStore.settings.stateIn(
@@ -68,9 +71,10 @@ class SettingsViewModel
         }
 
         fun unpair() {
-            viewModelScope.launch {
-                hosts.host.first()?.let { pairing.unpair(it) }
+            applicationScope.launch {
+                val host = hosts.host.first() ?: return@launch
                 sessions.forget()
+                pairing.unpair(host)
             }
         }
 
