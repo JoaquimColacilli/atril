@@ -80,6 +80,7 @@ internal sealed class ConnectWindow : Form
         };
         _expiry.LinkClicked += (_, _) => Renew();
         _pairing = Column();
+        _pairing.MinimumSize = new Size(ContentWidth, 0);
         _pairing.Controls.Add(_qr);
         _pairing.Controls.Add(_code);
         _pairing.Controls.Add(_expiry);
