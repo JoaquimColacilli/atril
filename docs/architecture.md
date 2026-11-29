@@ -30,11 +30,11 @@ La prioridad de todo el diseño es que Atril nunca trabe la proyección. Por eso
 
 | Proyecto | Target | Contenido |
 |---|---|---|
-| `src/Atril.Core` | `net10.0` | Dominio y contrato: DTOs del protocolo con `JsonSerializerContext`, `IPresentationSource`, `StateStore` (snapshot vigente + revisiones), `ShowSequence` (posición, total y siguiente), emparejamiento (`PairingCode`, `PairingAttemptLimiter`), tokens e ids, `QrPayload`, `IDeviceRegistry` |
+| `src/Atril.Core` | `net10.0` | Dominio y contrato: DTOs del protocolo con `JsonSerializerContext`, `IPresentationSource`, `StateStore` (snapshot vigente + revisiones), `ShowSequence` (posición, total y siguiente), emparejamiento (`PairingCode`, `PairingAttemptLimiter`), tokens e ids, `QrPayload`, `IDeviceRegistry`, vista en vivo (`LiveCaptures`, `CaptureSchedule`, `ScreenFeed`) |
 | `src/Atril.Server` | `net10.0` | Kestrel con Minimal APIs: endpoints v1, SSE, autenticación por token, filtro de red privada, ProblemDetails, imágenes. Multiplataforma |
-| `src/Atril.PowerPoint` | `net10.0-windows` | `PowerPointPresentationSource`: actor STA, enganche, eventos, reconciliación, metadatos y notas, `SlideExporter`, `ComScope`, `MessageFilter` |
+| `src/Atril.PowerPoint` | `net10.0-windows` | `PowerPointPresentationSource`: actor STA, enganche, eventos (en su STA), reconciliación, ventana del show para la captura, metadatos y notas, `SlideExporter`, `ComScope`, `MessageFilter` |
 | `src/Atril.Fakes` | `net10.0` | `DemoPresentationSource`, que lee `desktop/assets/demo/demo.json` y sus PNG |
-| `src/Atril.App` | `net10.0-windows` (WinExe, WinForms) | Composición con Generic Host, bandeja, ventanas, ajustes, `Platform/` (DNS-SD, firewall, categoría de red, autoarranque, instancia única), diagnóstico, Velopack, Serilog |
+| `src/Atril.App` | `net10.0-windows` (WinExe, WinForms) | Composición con Generic Host, bandeja, ventanas, ajustes, `Platform/` (DNS-SD, firewall, categoría de red, autoarranque, instancia única, captura de la ventana del show), diagnóstico, Velopack, Serilog |
 | `tools/Atril.DemoServer` | `net10.0` (consola) | Servidor + fuente demo sin dependencias de Windows, para desarrollar la app de Android y para el e2e en CI. No se distribuye |
 | `tests/Atril.Core.Tests` | `net10.0` | Lógica pura (TDD), contrato contra fixtures, test de arquitectura |
 | `tests/Atril.Server.Tests` | `net10.0` | Integración con `WebApplicationFactory` y `FakeTimeProvider` |
@@ -76,13 +76,14 @@ flowchart TB
   3. Si hay comandos (prioridad de imagen, regenerar, detener), los ejecuta.
   4. Si venció el timeout, reconcilia.
 - Al arrancar el hilo se registra el `IMessageFilter` con `CoRegisterMessageFilter`: `RetryRejectedCall` reintenta cada 150 ms hasta 10 s acumulados y después cancela; el ciclo siguiente vuelve a intentar.
-- Ningún otro hilo toca objetos COM: le mandan comandos al actor por un `Channel<T>` y leen snapshots inmutables del `StateStore`.
+- Ningún otro hilo toca objetos COM: le mandan comandos al actor por un `Channel<T>` y leen snapshots inmutables del `StateStore`. La excepción es la suscripción a eventos (ADR-0011): un STA propio de prioridad normal, con su propia referencia a PowerPoint, que solo avisa al actor.
+- La captura de pantalla corre en otro hilo (`BelowNormal`): espera los tiempos, hace el `BitBlt`, calcula la huella, codifica el JPEG y publica el snapshot.
 - El proceso corre con `ProcessPriorityClass.BelowNormal` para que PowerPoint gane siempre la CPU.
 
 ### Adaptador de PowerPoint
 
 1. **Enganche.** Cada 2 s, si no hay sesión, intenta tomar la instancia abierta del ProgID `PowerPoint.Application` con P/Invoke a `ole32!CLSIDFromProgIDEx` + `oleaut32!GetActiveObject` (`Marshal.GetActiveObject` no existe en .NET moderno). Nunca crea una instancia nueva.
-2. **Eventos.** En el MVP no se escuchan (ADR-0009): PowerPoint los entrega de forma sincrónica y un hilo de Atril ocupado demoraría el clicker. `--self-test` sí los escucha y mide si llegan, para decidir después.
+2. **Eventos.** Desde v0.1.1 (ADR-0011) se escuchan `SlideShowNextSlide`, `SlideShowNextClick`, `SlideShowOnNext` y `SlideShowOnPrevious` en un STA propio que no hace otra cosa, así PowerPoint nunca espera a un hilo ocupado. Cada evento hace que el actor relea el estado a los 40 ms y dispare una captura; el estado sigue saliendo de la reconciliación. Se suscribe y se libera junto con el enganche.
 3. **Reconciliación (fuente de verdad).** Cada 250 ms con un show abierto y cada 2 s sin show, lee `SlideShowWindows.Count`, `View.State`, `View.Slide.SlideIndex`, `View.CurrentShowPosition` y, si existen, `View.GetClickIndex()`/`View.GetClickCount()`. Arma el snapshot y lo publica solo si cambió. Si hay más de un show abierto, usa el último que empezó. `GetClickIndex` puede devolver valores especiales negativos: se acotan entre 0 y el total.
 4. **Metadatos por presentación** (una vez, cacheados por id): `SlideID`, oculta (`SlideShowTransition.Hidden`), notas (placeholder de cuerpo de `NotesPage`), relación de aspecto (`PageSetup`), configuración del show (`RangeType`, `StartingSlide`, `EndingSlide`, show personalizado, `LoopUntilStopped`). `ShowSequence` (en Core, puro) calcula posición, total y siguiente a partir de eso. Las notas de la actual y la siguiente se releen en cada cambio de diapositiva, por si se editaron sin guardar.
 5. **Exportación.** `Slide.Export(ruta, "PNG", 1600, alto)` a `%LocalAppData%\AtrilData\cache\slides\<presentationId>\<index>.png`, escribiendo a un temporal y moviendo.
@@ -95,7 +96,8 @@ flowchart TB
 8. **Miembros opcionales por late binding.** `GetClickIndex`, `GetClickCount` y cualquier miembro que no exista en todas las versiones se llaman por `IDispatch` (`dynamic` o `GetIDsOfNames` + `Invoke`), nunca por vtable. `DISP_E_UNKNOWNNAME` o `DISP_E_MEMBERNOTFOUND` apagan esa capacidad para la sesión (ej. `clicks: null`).
 9. **Ocupado.** Si el `IMessageFilter` cancela (PowerPoint con un diálogo modal, por ejemplo), el estado pasa a `busy` sin perder la última diapositiva; vuelve a `connected` con la próxima lectura exitosa.
 10. **Desenganche.** Ante `RPC_E_DISCONNECTED` (0x80010108), `RPC_E_SERVER_DIED` (0x80010007), `RPC_E_SERVER_DIED_DNE` (0x80010012), `CO_E_OBJNOTCONNECTED` (0x800401FD), `RPC_S_SERVER_UNAVAILABLE` (0x800706BA) o `RPC_S_CALL_FAILED` (0x800706BE) se liberan todos los RCW y se vuelve a `notRunning`. Otra `COMException` se registra con su HRESULT, se conserva el último snapshot y se reintenta en la pasada siguiente.
-11. **Enganche que no llega.** Office puede registrarse en la ROT recién cuando pierde el foco, y un PowerPoint abierto como administrador no se ve desde un proceso normal. Si `POWERPNT.EXE` corre pero `GetActiveObject` falla, el log y `--diagnose` lo distinguen de "PowerPoint cerrado" y la bandeja lo avisa con el texto de `docs/ux.md`.
+11. **Vista en vivo (ADR-0011).** Cuando cambia la diapositiva, el clic o el estado (o llega un evento), el actor pasa el `HWND` de la ventana del show y su rectángulo en píxeles físicos a `ScreenFeed`, que retiene ese snapshot hasta la primera captura (150 ms) o hasta los 300 ms sin ella, y publica la definitiva cuando la imagen se queda quieta o a los 4 s. Una captura toda negra no se publica. Lo que no cambia de posición (notas, imágenes listas, `busy`) sale enseguida con la captura vigente.
+12. **Enganche que no llega.** Office puede registrarse en la ROT recién cuando pierde el foco, y un PowerPoint abierto como administrador no se ve desde un proceso normal. Si `POWERPNT.EXE` corre pero `GetActiveObject` falla, el log y `--diagnose` lo distinguen de "PowerPoint cerrado" y la bandeja lo avisa con el texto de `docs/ux.md`.
 
 ### Servidor
 
@@ -110,6 +112,7 @@ flowchart TB
 - **Filtro de red:** acepta loopback, `10/8`, `172.16/12`, `192.168/16`, `169.254/16`, `fc00::/7` y `fe80::/10`, normalizando antes las IPv4 mapeadas en IPv6. El resto recibe `403`.
 - **Errores:** `AddProblemDetails` con tipos `urn:atril:problem:*`.
 - **Imágenes:** ruta `/v1/presentations/{presentationId:regex(^p_[a-f0-9]{{16}}$)}/slides/{index:int:min(1)}.png`, `ETag` = hash del archivo, `Cache-Control: private, max-age=31536000, immutable`, `304` con `If-None-Match`. Si todavía no existe, `404` y se le pide al actor prioridad para esa diapositiva.
+- **Capturas en vivo:** `/v1/live/{captureId}.jpg` desde memoria (las últimas 10), `ETag` = id de la captura, mismo `Cache-Control`; `404` si ya no está.
 - **JSON:** camelCase, nulls escritos (el contrato los exige), enums con `JsonStringEnumMemberName` (ej. `notRunning`) y fechas con un converter propio a `yyyy-MM-ddTHH:mm:ss.fffZ`, para coincidir byte a byte con los fixtures.
 
 ### Integración con Windows (`Atril.App/Platform`)
@@ -142,7 +145,7 @@ Fuera de la carpeta que administra Velopack, para que una actualización no borr
 | Core | ninguno |
 | Server | framework ASP.NET Core |
 | PowerPoint | `Microsoft.Office.Interop.PowerPoint` (embebida), `Microsoft.Windows.CsWin32`, framework ASP.NET Core (solo por `ILogger`) |
-| App | `QRCoder` (`PngByteQRCode`), `Velopack`, `Serilog.Extensions.Hosting`, `Serilog.Sinks.File`, `Microsoft.Windows.CsWin32` |
+| App | `QRCoder` (`PngByteQRCode`), `Velopack`, `Serilog.Extensions.Hosting`, `Serilog.Sinks.File`, `Microsoft.Windows.CsWin32`; System.Drawing para el JPEG de las capturas, del framework de escritorio que ya trae WinForms (ADR-0011) |
 | DemoServer | `QRCoder` (`AsciiQRCode`) |
 | Tests | `xunit.v3.mtp-off` (xUnit v3 sin Microsoft.Testing.Platform, para correr con VSTest y `--filter`), `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, `Microsoft.AspNetCore.Mvc.Testing`, `Microsoft.Extensions.TimeProvider.Testing`, `Shouldly` |
 | Herramientas | `vpk` (herramienta local de .NET) |
