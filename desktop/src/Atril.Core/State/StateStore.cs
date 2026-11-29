@@ -5,6 +5,11 @@ namespace Atril.Core.State;
 public sealed record HostContent(PowerPointStatus PowerPoint, PresentationInfo? Presentation, ShowState? Show)
 {
     public static HostContent NotRunning { get; } = new(PowerPointStatus.NotRunning, null, null);
+
+    public HostContent WithScreen(string? screen) =>
+        Show is { } show && show.Current.Screen != screen
+            ? this with { Show = show with { Current = show.Current with { Screen = screen } } }
+            : this;
 }
 
 public sealed class StateStore : IDisposable

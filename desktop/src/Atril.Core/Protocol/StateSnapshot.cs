@@ -54,7 +54,7 @@ public enum ShowStatus
     Ended,
 }
 
-public sealed record CurrentSlide(int Index, string? Image, string Notes, bool Hidden, ClickProgress? Clicks);
+public sealed record CurrentSlide(int Index, string? Image, string Notes, bool Hidden, ClickProgress? Clicks, string? Screen = null);
 
 public sealed record NextSlide(int Index, string? Image, string Notes);
 
