@@ -92,7 +92,7 @@ Desde `android/`:
 - Windows 11 con PowerShell. No hay `rg`: usá `git --no-pager grep` (de a un comando por vez, porque sin `--no-pager` el pager se come los siguientes) o `Select-String`.
 - Hay una variable `GH_TOKEN` de otro proyecto (ver Git y PRs).
 - Sin PowerPoint y sin virtualización en el firmware: no hay emulador de Android y no se puede reiniciar para habilitarla.
-- `JAVA_HOME` de usuario apunta al JDK 8, que puede usar otro proyecto: no se cambia. El JDK 21 está en `C:\Program Files\Eclipse Adoptium\jdk-21*` y se usa por sesión.
+- `JAVA_HOME` de usuario apunta al JDK 8, que puede usar otro proyecto: no se cambia. `gradlew` arranca igual y corre el daemon con el JDK 21 (`C:\Program Files\Eclipse Adoptium\jdk-21*`) por `android/gradle/gradle-daemon-jvm.properties`. La CLI `android` y `sdkmanager` sí necesitan `JAVA_HOME` en el 21 para esa terminal.
 - Android SDK en `%LOCALAPPDATA%\Android\Sdk` (`ANDROID_HOME` de usuario). Para instalar paquetes, `android --no-metrics sdk install "platforms;android-37.0"`: el `sdkmanager.bat` nuevo parte los nombres en el `;`.
 - El celular se conecta por depuración inalámbrica (`adb pair` y `adb connect`); el emparejamiento lo hace Joaco.
 
