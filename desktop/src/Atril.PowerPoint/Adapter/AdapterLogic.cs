@@ -133,7 +133,8 @@ internal sealed record ExportContext(
     int? Next,
     TimeSpan SinceChange,
     TimeSpan? LastExportDuration,
-    IReadOnlyDictionary<int, int> Failures);
+    IReadOnlyDictionary<int, int> Failures,
+    IReadOnlyList<int>? Requested = null);
 
 internal static class ExportPlanner
 {
@@ -158,7 +159,7 @@ internal static class ExportPlanner
                 .FirstOrDefault(index => IsPending(context, index)) is var urgent and > 0 ? urgent : null;
         }
 
-        var ordered = context.ShowOrder.Where(index => !context.Hidden.Contains(index))
+        var ordered = (context.Requested ?? []).Concat(context.ShowOrder.Where(index => !context.Hidden.Contains(index)))
             .Concat(context.ShowOrder.Where(context.Hidden.Contains))
             .Concat(context.Missing.Where(index => !context.ShowOrder.Contains(index)).Order());
 

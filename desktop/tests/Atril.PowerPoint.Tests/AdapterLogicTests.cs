@@ -155,6 +155,12 @@ public sealed class AdapterLogicTests
     }
 
     [Fact]
+    public void RequestedSlidesGoFirstWithoutAShow()
+    {
+        ExportPlanner.Next(Context(missing: [1, 2, 7]) with { Requested = [7] }).ShouldBe(7);
+    }
+
+    [Fact]
     public void SlidesThatFailedThreeTimesAreSkipped()
     {
         var context = Context(missing: [1, 2]) with { Failures = new Dictionary<int, int> { [1] = 3 } };
