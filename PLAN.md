@@ -176,6 +176,19 @@ Cada hito termina con su DoD cumplido, commits pusheados y la fila de la tabla a
   - puerto ocupado o cambiado en ajustes;
   - antivirus que pone en cuarentena el instalador sin firma, en Riesgos y en la checklist C;
   - `--host-id` en el DemoServer para el e2e; `/review` por hito sobre su rango de commits; fuentes de los hechos de `docs/research.md` sin link.
+- De la revisión de diseño (severidad media y baja):
+  - layout por alto además de ancho (teléfono horizontal, tablet vertical), sin nada bajo el recorte de la cámara;
+  - números siempre como posición en el show (`position` en `show.next`), "Sigue: 7 de 23";
+  - textos de clics, pantalla negra o blanca ("en el proyector"), combinaciones de estados y prioridades;
+  - mostrar y ocultar siguiente y notas como dos opciones guardadas, con sus cuatro layouts;
+  - contador más grande que el reloj y cronómetro definido (formato, ícono, se frena al terminar);
+  - pantalla encendida también en Conectando, Reconectando y Terminó; último snapshot al abrir en frío;
+  - rotación: seguir al sistema (Android 16 ignora la orientación fija en tablets) y sacar "fijar en ajustes";
+  - ventana "Conectar un dispositivo": nombre de la notebook, código que se renueva solo, estados de PowerPoint y de red, alto según el contenido para 125 % de escala, alto contraste de Windows;
+  - dispositivos vinculados contra conectados, lista con confirmación al desvincular;
+  - íconos de bandeja por forma y según el tema de la barra; menú con Ajustes, nombre visible y confirmación al salir; Regenerar deshabilitado durante el show;
+  - primer arranque con el caso "rechazó el permiso" y el aviso del firewall de Windows;
+  - TalkBack (anuncios por estado y etiquetas), textos de "Incompatible" con las versiones, diseño de Ajustes, brillo de las diapositivas, borde de diapositiva visible (`#5E5E64`), alto contraste completo, notas en Medium, contraste de los tokens contra `surface`, chip de batería baja y preparación de la tablet (No molestar, Fijar app) en la checklist C.
 
 ## Riesgos
 
