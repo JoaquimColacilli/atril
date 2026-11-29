@@ -157,6 +157,7 @@ Cada hito termina con su DoD cumplido, commits pusheados y la fila de la tabla a
 - Alto contraste.
 - Baseline profile.
 - TLS (ADR-0008, opción B).
+- Volver a encontrar el host por DNS-SD si cambia su IP (en Android 17, con `FLAG_USER_APPROVED_ONLY` y `checkPermissionForService`).
 - De la revisión de ingeniería (severidad media y baja):
   - fixtures de `busy`, `paused`, `white` y "PowerPoint sin presentación", y el `UiState` de `busy` en `docs/ux.md`;
   - reloj del host sin el primer `state` de cada conexión, o medido con `/v1/health`;
