@@ -62,8 +62,13 @@ internal static partial class Endpoints
             return Problems.Result(Problems.IncompatibleProtocol());
         }
 
+        if (!context.Request.HasJsonContentType())
+        {
+            return Problems.Result(Problems.BadRequest());
+        }
+
         var remote = context.Connection.RemoteIpAddress ?? IPAddress.None;
-        if (limiter.IsBlocked(remote, out var retryAfter))
+        if (!limiter.TryBegin(remote, out var retryAfter))
         {
             var blocked = Problems.TooManyAttempts(context, retryAfter);
             ServerLog.PairingBlocked(logger, remote, blocked.RetryAfterSeconds ?? 0);
@@ -87,11 +92,11 @@ internal static partial class Endpoints
 
         if (!CodeFormat().IsMatch(request.Code) || !pairing.TryConsume(request.Code))
         {
-            limiter.RegisterFailure(remote);
             ServerLog.PairingFailed(logger, remote);
             return Problems.Result(Problems.InvalidCode());
         }
 
+        limiter.Succeeded(remote);
         var token = AccessToken.Create();
         var device = request.Device with { Name = Truncate(request.Device.Name.Trim()) };
         devices.Pair(device, token);
@@ -119,11 +124,17 @@ internal static partial class Endpoints
         string presentationId,
         int index,
         HttpContext context,
+        StateStore state,
         IPresentationSource presentations,
         SlideImageTags tags,
         ILogger<SlideImageTags> logger)
     {
         if (index < 1 || !PresentationIdFormat().IsMatch(presentationId))
+        {
+            return Problems.Result(Problems.NotFound());
+        }
+
+        if (state.Current.Presentation is { } current && current.Id == presentationId && index > current.SlideCount)
         {
             return Problems.Result(Problems.NotFound());
         }

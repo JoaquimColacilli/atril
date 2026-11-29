@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using System.Text.RegularExpressions;
 using Atril.Core.Protocol;
 
@@ -104,6 +105,21 @@ public sealed partial class PairingEndpointTests
 
         await ServerHarness.ProblemAsync(notJson, HttpStatusCode.BadRequest, ProblemTypes.BadRequest);
         await ServerHarness.ProblemAsync(badDevice, HttpStatusCode.BadRequest, ProblemTypes.BadRequest);
+    }
+
+    [Fact]
+    public async Task PairingRequiresAJsonBody()
+    {
+        await using var server = await ServerHarness.StartAsync();
+        server.Pairing.Issue();
+        using var client = server.Client();
+        using var json = ServerHarness.PairBody("482913");
+        using var text = new StringContent(await json.ReadAsStringAsync(TestContext.Current.CancellationToken), Encoding.UTF8, "text/plain");
+
+        using var response = await client.PostAsync(Pair, text, TestContext.Current.CancellationToken);
+
+        await ServerHarness.ProblemAsync(response, HttpStatusCode.BadRequest, ProblemTypes.BadRequest);
+        server.Pairing.TryConsume("482913").ShouldBeTrue();
     }
 
     [Fact]

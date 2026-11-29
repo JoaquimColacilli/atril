@@ -44,8 +44,10 @@ public static class AtrilServer
         builder.WebHost.ConfigureKestrel(kestrel =>
         {
             kestrel.AddServerHeader = false;
-            kestrel.Limits.MaxConcurrentConnections = 32;
+            kestrel.Limits.MaxConcurrentConnections = 128;
             kestrel.Limits.MaxRequestBodySize = 4096;
+            kestrel.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(10);
+            kestrel.Limits.KeepAliveTimeout = TimeSpan.FromSeconds(30);
             if (options.LoopbackOnly)
             {
                 kestrel.ListenLocalhost(options.Port);
