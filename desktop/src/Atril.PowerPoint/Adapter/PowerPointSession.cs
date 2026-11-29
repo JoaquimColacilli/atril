@@ -106,7 +106,7 @@ internal sealed class PowerPointSession : IDisposable
 
     public void Prioritize(string presentationId, int index)
     {
-        if (_model?.Id == presentationId && !_requested.Contains(index))
+        if (_model is { } model && model.Id == presentationId && index <= model.Slides.Count && !_requested.Contains(index))
         {
             _requested.Add(index);
         }
