@@ -67,10 +67,6 @@ class StateStream(
                             "ping" -> {
                                 trySend(StreamEvent.Ping)
                             }
-
-                            else -> {
-                                Unit
-                            }
                         }
                     }
 
