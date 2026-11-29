@@ -50,12 +50,12 @@ atril://pair?v=1&id=h_3c9e1f0a7b2d4e68&name=Notebook%20Iglesia&code=482913&port=
 | `GET /v1/presentations/{presentationId}/slides/{index}.png` | sí | `200 image/png` con `ETag` · `304` · `404 not-found` si todavía no se generó |
 | `DELETE /v1/devices/self` | sí | `204` (el dispositivo se desvincula a sí mismo) |
 
-Un cuerpo que no cumple el schema recibe `400 bad-request`. Cualquier pedido desde una IP no privada recibe `403 forbidden-network`. Un cliente con un `protocol` mayor que el del host recibe `426 incompatible-protocol` en `/v1/pair` y `/v1/events` si manda `X-Atril-Protocol`.
+Un cuerpo que no es `application/json` o no cumple el schema recibe `400 bad-request`. Cualquier pedido desde una IP no privada recibe `403 forbidden-network`. Un cliente con un `protocol` mayor que el del host recibe `426 incompatible-protocol` en `/v1/pair` y `/v1/events` si manda `X-Atril-Protocol`.
 
 ### Reglas de emparejamiento
 
 - El código tiene 6 dígitos, se genera al abrir la ventana "Conectar un dispositivo", dura 10 minutos y es de un solo uso.
-- Límite: 5 intentos fallidos cada 5 minutos por IP de origen; después `429` con `Retry-After`.
+- Límite: 5 intentos cada 5 minutos por IP de origen (IPv6 agrupada por /64), contados antes de leer el cuerpo y descontados si el código es correcto; después `429` con `Retry-After`. A los 10 códigos incorrectos el código vigente se invalida y hay que renovarlo en la notebook.
 - Un mismo `device.id` que vuelve a emparejar reemplaza su token anterior.
 
 ## Stream de eventos

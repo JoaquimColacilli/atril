@@ -99,7 +99,7 @@ flowchart TB
 
 ### Servidor
 
-- Kestrel con `ListenAnyIP(47900)` (puerto configurable). Límites acotados: 32 conexiones, cuerpo de 4 KB.
+- Kestrel con `ListenAnyIP(47900)` (puerto configurable). Límites acotados: 128 conexiones, cuerpo de 4 KB, 10 s para los encabezados y 30 s de keep-alive.
 - Endpoints, autenticación y errores según `docs/protocol.md`.
 - **SSE** con `TypedResults.ServerSentEvents` y `SseItem<string>` (el JSON se serializa antes con el contexto de source generation):
   - `event: state`, `id` = revisión, `retry: 2000` en el primero;
