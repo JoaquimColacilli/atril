@@ -1,0 +1,62 @@
+{
+  "title": "Demo de Atril",
+  "loop": false,
+  "slides": [
+    {
+      "index": 1,
+      "file": "01.png",
+      "hidden": false,
+      "clicks": 0,
+      "notes": "Saludo y bienvenida.\nContar el orden del culto."
+    },
+    {
+      "index": 2,
+      "file": "02.png",
+      "hidden": false,
+      "clicks": 0,
+      "notes": "Invitar a ponerse de pie.\nOración breve."
+    },
+    {
+      "index": 3,
+      "file": "03.png",
+      "hidden": false,
+      "clicks": 0,
+      "notes": "Leer despacio.\nPausa al final antes de seguir."
+    },
+    {
+      "index": 4,
+      "file": "04.png",
+      "hidden": false,
+      "clicks": 3,
+      "notes": "Presentar los tres puntos de a uno.\nCada clic muestra el siguiente."
+    },
+    {
+      "index": 5,
+      "file": "05.png",
+      "hidden": false,
+      "clicks": 0,
+      "notes": "Contar la anécdota del puente.\n¿Qué significa confiar sin ver?"
+    },
+    {
+      "index": 6,
+      "file": "06.png",
+      "hidden": true,
+      "clicks": 0,
+      "notes": "Usar solo si sobra tiempo."
+    },
+    {
+      "index": 7,
+      "file": "07.png",
+      "hidden": false,
+      "clicks": 0,
+      "notes": "Relacionar con la lectura.\nInvitar a compartir en grupos."
+    },
+    {
+      "index": 8,
+      "file": "08.png",
+      "hidden": false,
+      "clicks": 0,
+      "notes": "Recordar la cena del viernes.\nAgradecer a quienes ayudaron 🙌"
+    }
+  ]
+}

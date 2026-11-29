@@ -1,0 +1,12 @@
+{
+  "protocol": 1,
+  "minProtocol": 1,
+  "host": {
+    "id": "h_3c9e1f0a7b2d4e68",
+    "name": "Notebook Iglesia",
+    "version": "0.1.0"
+  },
+  "pairing": {
+    "method": "code"
+  }
+}

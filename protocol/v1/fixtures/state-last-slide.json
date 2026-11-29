@@ -1,0 +1,36 @@
+{
+  "protocol": 1,
+  "hostTime": "2026-11-29T18:30:12.345Z",
+  "host": {
+    "id": "h_3c9e1f0a7b2d4e68",
+    "name": "Notebook Iglesia",
+    "version": "0.1.0"
+  },
+  "revision": 60,
+  "powerPoint": "connected",
+  "presentation": {
+    "id": "p_8f2a6c1d9e4b7a30",
+    "title": "Domingo 30 de noviembre",
+    "slideCount": 24,
+    "aspectRatio": 1.7778,
+    "imagesReady": 24
+  },
+  "show": {
+    "startedAt": "2026-11-29T18:10:00.000Z",
+    "total": 23,
+    "loop": false,
+    "status": "running",
+    "position": 23,
+    "current": {
+      "index": 24,
+      "image": "/v1/presentations/p_8f2a6c1d9e4b7a30/slides/24.png",
+      "notes": "Oración final.",
+      "hidden": false,
+      "clicks": {
+        "done": 0,
+        "total": 0
+      }
+    },
+    "next": null
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "type": "urn:atril:problem:too-many-attempts",
+  "title": "Demasiados intentos",
+  "status": 429,
+  "retryAfterSeconds": 60
+}

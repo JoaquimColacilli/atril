@@ -1,0 +1,13 @@
+{
+  "protocol": 1,
+  "hostTime": "2026-11-29T18:30:12.345Z",
+  "host": {
+    "id": "h_3c9e1f0a7b2d4e68",
+    "name": "Notebook Iglesia",
+    "version": "0.1.0"
+  },
+  "revision": 1,
+  "powerPoint": "notRunning",
+  "presentation": null,
+  "show": null
+}

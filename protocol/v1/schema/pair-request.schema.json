@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:atril:protocol:v1:pair-request",
+  "title": "PairRequest",
+  "description": "Cuerpo de POST /v1/pair. El código es el de 6 dígitos que muestra la ventana 'Conectar un dispositivo' del host (o el que viene dentro del QR).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["code", "device"],
+  "properties": {
+    "code": { "type": "string", "pattern": "^[0-9]{6}$" },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "platform", "appVersion"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 63 },
+        "platform": { "enum": ["android"] },
+        "appVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$" }
+      }
+    }
+  }
+}

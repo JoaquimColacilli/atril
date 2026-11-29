@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:atril:protocol:v1:state",
+  "title": "StateSnapshot",
+  "description": "Estado completo que el host publica en cada evento SSE `state` y en GET /v1/state. Cada mensaje es un snapshot entero: el cliente nunca reconcilia diffs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol", "revision", "hostTime", "host", "powerPoint", "presentation", "show"],
+  "properties": {
+    "protocol": { "const": 1 },
+    "revision": { "type": "integer", "minimum": 0 },
+    "hostTime": { "type": "string", "format": "date-time" },
+    "host": { "$ref": "#/$defs/host" },
+    "powerPoint": { "enum": ["notRunning", "connected", "busy"] },
+    "presentation": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/presentation" }] },
+    "show": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/show" }] }
+  },
+  "$defs": {
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "version"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^h_[a-f0-9]{16}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 63 },
+        "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$" }
+      }
+    },
+    "presentation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "slideCount", "aspectRatio", "imagesReady"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^p_[a-f0-9]{16}$" },
+        "title": { "type": "string" },
+        "slideCount": { "type": "integer", "minimum": 0 },
+        "aspectRatio": { "type": "number", "exclusiveMinimum": 0 },
+        "imagesReady": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "show": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "startedAt", "position", "total", "loop", "current", "next"],
+      "properties": {
+        "status": { "enum": ["running", "paused", "black", "white", "ended"] },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "position": { "type": ["integer", "null"], "minimum": 1 },
+        "total": { "type": "integer", "minimum": 0 },
+        "loop": { "type": "boolean" },
+        "current": { "$ref": "#/$defs/currentSlide" },
+        "next": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/slide" }] }
+      }
+    },
+    "slide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "image", "notes"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 1 },
+        "image": { "type": ["string", "null"], "pattern": "^/v1/presentations/p_[a-f0-9]{16}/slides/[1-9][0-9]*\\.png$" },
+        "notes": { "type": "string" }
+      }
+    },
+    "currentSlide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "image", "notes", "hidden", "clicks"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 1 },
+        "image": { "type": ["string", "null"], "pattern": "^/v1/presentations/p_[a-f0-9]{16}/slides/[1-9][0-9]*\\.png$" },
+        "notes": { "type": "string" },
+        "hidden": { "type": "boolean" },
+        "clicks": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["done", "total"],
+              "properties": {
+                "done": { "type": "integer", "minimum": 0 },
+                "total": { "type": "integer", "minimum": 0 }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

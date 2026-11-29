@@ -1,0 +1,6 @@
+{
+  "type": "urn:atril:problem:invalid-code",
+  "title": "El código no es válido",
+  "status": 401,
+  "detail": "Revisá el código que muestra la notebook y probá de nuevo."
+}

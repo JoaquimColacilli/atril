@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:atril:protocol:v1:pair-response",
+  "title": "PairResponse",
+  "description": "Respuesta 200 de POST /v1/pair. El token (32 bytes aleatorios en base64url, con prefijo atk_) se manda después como Authorization: Bearer <token>.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["token", "host"],
+  "properties": {
+    "token": { "type": "string", "pattern": "^atk_[A-Za-z0-9_-]{43}$" },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "version"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^h_[a-f0-9]{16}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 63 },
+        "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$" }
+      }
+    }
+  }
+}

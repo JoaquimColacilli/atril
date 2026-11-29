@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:atril:protocol:v1:hello",
+  "title": "HelloResponse",
+  "description": "Respuesta de GET /v1/hello. No requiere autenticación. La usa el cliente para confirmar que habla con un host de Atril compatible antes de emparejar.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol", "minProtocol", "host", "pairing"],
+  "properties": {
+    "protocol": { "const": 1 },
+    "minProtocol": { "type": "integer", "minimum": 1 },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "version"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^h_[a-f0-9]{16}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 63 },
+        "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$" }
+      }
+    },
+    "pairing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method"],
+      "properties": {
+        "method": { "enum": ["code"] }
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:atril:protocol:v1:problem",
+  "title": "ProblemDetails",
+  "description": "Errores en formato RFC 9457 (application/problem+json). El cliente decide por `type`, nunca por `title` o `detail`.",
+  "type": "object",
+  "required": ["type", "title", "status"],
+  "properties": {
+    "type": {
+      "enum": [
+        "urn:atril:problem:invalid-code",
+        "urn:atril:problem:too-many-attempts",
+        "urn:atril:problem:unauthorized",
+        "urn:atril:problem:forbidden-network",
+        "urn:atril:problem:incompatible-protocol",
+        "urn:atril:problem:not-found",
+        "urn:atril:problem:internal"
+      ]
+    },
+    "title": { "type": "string" },
+    "status": { "type": "integer", "minimum": 400, "maximum": 599 },
+    "detail": { "type": "string" },
+    "instance": { "type": "string" },
+    "retryAfterSeconds": { "type": "integer", "minimum": 1 }
+  }
+}
