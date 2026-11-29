@@ -17,6 +17,9 @@ trim_trailing_whitespace = false
 [*.{bat,cmd,ps1}]
 end_of_line = crlf
 
+[*.ps1]
+charset = utf-8-bom
+
 [*.{kt,kts}]
 max_line_length = 120
 ktlint_code_style = ktlint_official
