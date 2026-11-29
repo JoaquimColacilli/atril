@@ -37,9 +37,10 @@ object AtrilHttp {
     private const val CONNECT_SECONDS = 3L
     private const val READ_SECONDS = 10L
     private const val STREAM_READ_SECONDS = 35L
+    private const val MAX_REQUESTS_PER_HOST = 16
 
     private val pool = ConnectionPool()
-    private val dispatcher = Dispatcher()
+    private val dispatcher = Dispatcher().apply { maxRequestsPerHost = MAX_REQUESTS_PER_HOST }
 
     fun clients(socketFactory: SocketFactory?): AtrilClients {
         val builder =
