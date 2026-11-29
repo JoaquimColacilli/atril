@@ -62,7 +62,8 @@ Qué significa "senior" en este repo:
 <git>
 Resumen de `AGENTS.md` (la versión completa está ahí):
 - Ramas: las de la tabla de `PLAN.md`, desde `main` actualizado.
-- Identidad: los commits van a nombre de Joaco. Compará `git config user.name` y `git config user.email` con el autor que devuelve `git -C C:\dev\savia log -1 --format="%an <%ae>"`. `gh api user --jq .login` tiene que devolver `JoaquimColacilli`; si no, `Remove-Item Env:GH_TOKEN` en esa terminal y reintentá; si sigue mal, pedíselo a Joaco.
+- Identidad: los commits van a nombre de Joaco. Compará `git config user.name` y `git config user.email` con el autor que devuelve `git -C C:\dev\savia log -1 --format="%an <%ae>"`.
+- `gh` usa el login del keyring de `JoaquimColacilli`, nunca la variable `GH_TOKEN` de esta PC: es de otro proyecto y no puede administrar este repo. `.claude/settings.json` la deja vacía; verificalo con `gh auth status` y, si igual aparece `GH_TOKEN` como origen, seguí la regla de `AGENTS.md`.
 - `git add -- <ruta>` archivo por archivo. Nunca `.`, `-A`, `-u` ni `-p`.
 - Commits atómicos de una línea, en español, en minúscula, cortos y casuales. Sin cuerpo, sin `Co-Authored-By`, sin "Generated with" ni ningún trailer.
 - PR con `gh pr create --base main --title "Fase N — descripción" --body-file <archivo fuera del repo>`. Cuerpo en español, profesional, sin emojis y sin "Generated with"; la primera sección es un resumen autocontenido.
@@ -86,7 +87,7 @@ Resumen de `AGENTS.md` (la versión completa está ahí):
 
 <fase numero="0" titulo="Preparación y revisión del diseño">
 Informe de entorno (va en el cuerpo del PR):
-- `dotnet --list-sdks`, `java -version`, `python --version`, `python -m pip show jsonschema`, `gh --version`, `gh api user --jq .login`, identidad de git.
+- `dotnet --list-sdks`, `java -version`, `python --version`, `python -m pip show jsonschema`, `gh --version`, `gh auth status`, identidad de git.
 - Android SDK: `ANDROID_HOME`, `sdkmanager --list_installed`, `emulator -list-avds`.
 - PowerPoint: existencia de `Registry::HKEY_CLASSES_ROOT\PowerPoint.Application`, su `CurVer` y la bitness de Office.
 - Edición y build de Windows.
@@ -221,7 +222,7 @@ Cuando necesites algo de esta lista, pedíselo en un mensaje corto con el paso e
 - Aceptar UAC y avisos del firewall de Windows (instaladores, regla de Atril, el primer `dotnet run` que escucha en la red).
 - Habilitar "Plataforma del hipervisor de Windows" en "Activar o desactivar las características de Windows" y reiniciar, si el emulador no acelera.
 - Instalar plugins de Claude Code con `/plugin` si faltan (por ejemplo, `/plugin marketplace add dotnet/skills` y después instalar sus skills).
-- Iniciar sesión en `gh` si la cuenta activa no es JoaquimColacilli.
+- Iniciar sesión en `gh` (`gh auth login --web`) si el keyring no tiene la cuenta JoaquimColacilli.
 - En el celular: Opciones de desarrollador → Depuración inalámbrica → "Vincular dispositivo con código de sincronización", y pasarte IP, puerto y código para `adb pair`.
 - Pasos físicos de las checklists (mirar la pantalla, escanear el QR con la cámara).
 - Guardar la keystore y su contraseña en su gestor de contraseñas.

@@ -67,7 +67,11 @@ Desde `android/`:
 - Una rama por fase, con el nombre de la tabla de `PLAN.md`, creada desde `main` actualizado.
 - Antes del primer commit de cada sesión:
   - `git config user.name` y `git config user.email` tienen que ser los de Joaco;
-  - `gh api user --jq .login` tiene que devolver `JoaquimColacilli`. Si devuelve otra cuenta, en esa terminal `Remove-Item Env:GH_TOKEN` y volvé a verificar. Si sigue mal, pará y pedile a Joaco que inicie sesión; nunca toques credenciales.
+  - `gh auth status` tiene que mostrar la cuenta `JoaquimColacilli` con el token del keyring.
+- `GH_TOKEN`: en esta PC hay una variable `GH_TOKEN` con un token de otro proyecto que no puede crear ni administrar este repo (falla con `Resource not accessible by personal access token`). `gh` tiene que usar el login del keyring:
+  - `.claude/settings.json` deja vacías `GH_TOKEN` y `GITHUB_TOKEN` en todas las sesiones de Claude Code de este repo;
+  - si `gh auth status` igual muestra `GH_TOKEN` como origen, sacala en el mismo comando: `env -u GH_TOKEN -u GITHUB_TOKEN gh …` en bash, o `Remove-Item Env:GH_TOKEN, Env:GITHUB_TOKEN -ErrorAction SilentlyContinue; gh …` en PowerShell;
+  - si el keyring no tiene sesión, pará y pedile a Joaco `gh auth login --web`. Nunca toques credenciales ni la variable de usuario.
 - `git add` siempre con rutas explícitas, archivo por archivo: `git add -- ruta/al/archivo`. Nunca `git add .`, `-A`, `-u` ni `-p`.
 - Commits atómicos de una línea, en español, en minúscula, cortos y casuales (`agrego el stream de eventos con ping`). Sin cuerpo, sin `Co-Authored-By`, sin "Generated with" ni ningún otro trailer.
 - Nunca commitear keystores, `local.properties`, tokens, `.env` ni nada de `%LocalAppData%`.
@@ -82,7 +86,7 @@ Desde `android/`:
 ## Entorno de Joaco
 
 - Windows 11 con PowerShell. No hay `rg`: usá `git --no-pager grep` (de a un comando por vez, porque sin `--no-pager` el pager se come los siguientes) o `Select-String`.
-- Puede haber una variable `GH_TOKEN` de otra cuenta (ver Git y PRs).
+- Hay una variable `GH_TOKEN` de otro proyecto (ver Git y PRs).
 - CPU AMD: el emulador necesita "Plataforma del hipervisor de Windows" o el driver AEHD.
 - El celular se conecta por depuración inalámbrica (`adb pair` y `adb connect`); el emparejamiento lo hace Joaco.
 

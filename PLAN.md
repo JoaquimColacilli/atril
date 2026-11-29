@@ -158,7 +158,7 @@ Cada fase es una rama y un PR. Está terminada cuando cumple su DoD, el CI está
 - Aceptar los pedidos de UAC (firewall, instaladores) en su PC y en la notebook.
 - Habilitar "Plataforma del hipervisor de Windows" si el emulador no arranca (requiere admin y reinicio).
 - Activar opciones de desarrollador y depuración inalámbrica en el celular y emparejarlo con `adb pair`.
-- Iniciar sesión en `gh` si la cuenta activa no es JoaquimColacilli.
+- Iniciar sesión en `gh` (`gh auth login --web`) si el keyring no tiene la cuenta JoaquimColacilli.
 - Guardar en su gestor de contraseñas la keystore y su contraseña.
 - Probar en la notebook de la iglesia con el proyector y la tablet de su papá (checklist C) y pasarle al agente el informe de `--diagnose`.
 - Instalar el APK en la tablet (permitir apps de origen desconocido).
