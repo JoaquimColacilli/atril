@@ -1,5 +1,6 @@
 using Atril.App.Platform;
 using Atril.Core.Devices;
+using Atril.Core.Live;
 using Atril.Core.Pairing;
 using Atril.Core.Presentation;
 using Atril.Core.Protocol;
@@ -72,12 +73,13 @@ internal sealed class AtrilHost : IAsyncDisposable
         var state = new StateStore(host, time);
         var devices = new JsonDeviceRegistry(AppPaths.Devices, time);
         var pairing = new PairingCodeIssuer(time);
+        var live = new LiveCaptures();
         IPresentationSource presentations = options.Demo
-            ? new DemoPresentationSource(state, time)
-            : new PowerPointPresentationSource(state, time, new PowerPointOptions(AppPaths.Slides, settings.ExportWidth), loggers.CreateLogger<PowerPointPresentationSource>());
+            ? new DemoPresentationSource(state, time, live)
+            : new PowerPointPresentationSource(state, time, new PowerPointOptions(AppPaths.Slides, settings.ExportWidth), live, new ScreenGrabber(loggers.CreateLogger<ScreenGrabber>()), loggers.CreateLogger<PowerPointPresentationSource>());
         var connections = new ConnectionTracker(devices);
         var server = AtrilServer.Create(
-            new AtrilServerServices(state, devices, pairing, presentations, connections, time),
+            new AtrilServerServices(state, devices, pairing, presentations, connections, time, live),
             new AtrilServerOptions { Port = settings.Port },
             builder =>
             {

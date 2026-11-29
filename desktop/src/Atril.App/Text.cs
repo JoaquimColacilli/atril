@@ -73,6 +73,8 @@ internal static class Text
 
     public static string TrayUnpairDevice(string name) => Format(nameof(TrayUnpairDevice), name);
 
+    public static string ConnectUnpair => Get(nameof(ConnectUnpair));
+
     public static string ConnectExpires(TimeSpan remaining) =>
         Format(nameof(ConnectExpires), string.Create(CultureInfo.InvariantCulture, $"{(int)remaining.TotalMinutes}:{remaining.Seconds:00}"));
 

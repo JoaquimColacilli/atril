@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Atril.Core.Devices;
+using Atril.Core.Live;
 using Atril.Core.Pairing;
 using Atril.Core.Presentation;
 using Atril.Core.Protocol;
@@ -18,6 +19,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
+using Microsoft.Net.Http.Headers;
 
 namespace Atril.Server;
 
@@ -36,6 +38,7 @@ internal static partial class Endpoints
         secured.MapGet("/state", State);
         secured.MapGet("/events", Events);
         secured.MapGet("/presentations/{presentationId}/slides/{index:int}.png", SlideImage);
+        secured.MapGet("/live/{captureId}.jpg", LiveImage);
         secured.MapDelete("/devices/self", Unpair);
 
         app.MapFallback(() => Problems.Result(Problems.NotFound()));
@@ -149,6 +152,17 @@ internal static partial class Endpoints
 
         context.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
         return TypedResults.PhysicalFile(path, "image/png", entityTag: tags.For(path));
+    }
+
+    private static IResult LiveImage(string captureId, HttpContext context, LiveCaptures captures)
+    {
+        if (!captures.TryGet(captureId, out var capture))
+        {
+            return Problems.Result(Problems.NotFound());
+        }
+
+        context.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
+        return TypedResults.Bytes(capture.Bytes, capture.ContentType, entityTag: new EntityTagHeaderValue($"\"{capture.Id}\""));
     }
 
     private static NoContent Unpair(HttpContext context, IDeviceRegistry devices, ILogger<ConnectionTracker> logger)

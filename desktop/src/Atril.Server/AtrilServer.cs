@@ -1,6 +1,7 @@
 using System.Net;
 using System.Threading.RateLimiting;
 using Atril.Core.Devices;
+using Atril.Core.Live;
 using Atril.Core.Pairing;
 using Atril.Core.Presentation;
 using Atril.Core.State;
@@ -29,7 +30,8 @@ public sealed record AtrilServerServices(
     PairingCodeIssuer Pairing,
     IPresentationSource Presentations,
     ConnectionTracker Connections,
-    TimeProvider Time);
+    TimeProvider Time,
+    LiveCaptures Live);
 
 public static class AtrilServer
 {
@@ -64,6 +66,7 @@ public static class AtrilServer
         builder.Services.AddSingleton(services.Presentations);
         builder.Services.AddSingleton(services.Connections);
         builder.Services.AddSingleton(services.Time);
+        builder.Services.AddSingleton(services.Live);
         builder.Services.AddSingleton(new PairingAttemptLimiter(services.Time));
         builder.Services.AddSingleton<SlideImageTags>();
         builder.Services

@@ -71,6 +71,7 @@
         "image": { "type": ["string", "null"], "pattern": "^/v1/presentations/p_[a-f0-9]{16}/slides/[1-9][0-9]*\\.png$" },
         "notes": { "type": "string" },
         "hidden": { "type": "boolean" },
+        "screen": { "type": ["string", "null"], "pattern": "^/v1/live/c_[a-f0-9]{16}\\.jpg$" },
         "clicks": {
           "oneOf": [
             { "type": "null" },

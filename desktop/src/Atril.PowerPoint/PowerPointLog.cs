@@ -42,4 +42,10 @@ internal static partial class PowerPointLog
 
     [LoggerMessage(EventId = 212, Level = LogLevel.Information, Message = "Regenerating images of {PresentationId}")]
     public static partial void Regenerating(ILogger logger, string presentationId);
+
+    [LoggerMessage(EventId = 213, Level = LogLevel.Information, Message = "Listening to PowerPoint slide show events")]
+    public static partial void EventsSubscribed(ILogger logger);
+
+    [LoggerMessage(EventId = 214, Level = LogLevel.Warning, Message = "PowerPoint slide show events are not available (HRESULT 0x{HResult:X8}); reconciliation still triggers captures")]
+    public static partial void EventsUnavailable(ILogger logger, int hResult);
 }

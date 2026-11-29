@@ -1,5 +1,6 @@
 using System.Text;
 using Atril.Core.Devices;
+using Atril.Core.Live;
 using Atril.Core.Network;
 using Atril.Core.Pairing;
 using Atril.Core.Protocol;
@@ -29,10 +30,11 @@ using var state = new StateStore(host, time);
 var devices = new JsonDeviceRegistry(Path.Combine(dataDirectory, "devices.json"), time);
 var pairing = options.PairingCode is { } fixedCode ? PairingCodeIssuer.Fixed(fixedCode, time) : new PairingCodeIssuer(time);
 var code = pairing.Current ?? pairing.Issue();
-using var demo = new DemoPresentationSource(state, time);
+var live = new LiveCaptures();
+using var demo = new DemoPresentationSource(state, time, live);
 using var connections = new ConnectionTracker(devices);
 await using var app = AtrilServer.Create(
-    new AtrilServerServices(state, devices, pairing, demo, connections, time),
+    new AtrilServerServices(state, devices, pairing, demo, connections, time, live),
     new AtrilServerOptions { Port = options.Port });
 
 demo.Start();

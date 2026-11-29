@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Atril.Core.Identity;
+using Atril.Core.Live;
 using Atril.Core.Presentation;
 using Atril.Core.Protocol;
 using Atril.Core.Show;
@@ -22,6 +23,7 @@ public sealed class DemoPresentationSource : IPresentationSource, IDisposable
 
     private readonly StateStore _state;
     private readonly TimeProvider _time;
+    private readonly LiveCaptures _captures;
     private readonly string _directory;
     private readonly DemoFile _file;
     private readonly ShowSequence _sequence;
@@ -32,13 +34,17 @@ public sealed class DemoPresentationSource : IPresentationSource, IDisposable
     private int _current = 1;
     private int _clicksDone;
     private DateTimeOffset _startedAt;
+    private ScreenKey? _screenKey;
+    private string? _screen;
 
-    public DemoPresentationSource(StateStore state, TimeProvider time, string? directory = null)
+    public DemoPresentationSource(StateStore state, TimeProvider time, LiveCaptures captures, string? directory = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(captures);
         _state = state;
         _time = time;
+        _captures = captures;
         _directory = directory ?? Path.Combine(AppContext.BaseDirectory, "demo");
         _file = JsonSerializer.Deserialize(File.ReadAllText(Path.Combine(_directory, "demo.json")), DemoJsonContext.Default.DemoFile)
             ?? throw new InvalidDataException("demo.json is empty.");
@@ -207,9 +213,27 @@ public sealed class DemoPresentationSource : IPresentationSource, IDisposable
         lock (_gate)
         {
             content = new HostContent(PowerPointStatus.Connected, Presentation(), _status is null ? null : Show(_status.Value));
+            content = content.WithScreen(Screen(content));
         }
 
         _state.Update(content);
+    }
+
+    private string? Screen(HostContent content)
+    {
+        var key = ScreenKey.Of(content);
+        if (key is null || !key.Capturable)
+        {
+            _screenKey = null;
+            _screen = null;
+        }
+        else if (key != _screenKey)
+        {
+            _screenKey = key;
+            _screen = _captures.Add(File.ReadAllBytes(Path.Combine(_directory, Slide(_current).File)), LiveCaptures.Png).Path;
+        }
+
+        return _screen;
     }
 
     private PresentationInfo Presentation() =>

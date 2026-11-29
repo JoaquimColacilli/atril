@@ -8,3 +8,6 @@ CoRegisterMessageFilter
 IMessageFilter
 SERVERCALL
 PENDINGMSG
+DwmGetWindowAttribute
+DWMWINDOWATTRIBUTE
+RECT

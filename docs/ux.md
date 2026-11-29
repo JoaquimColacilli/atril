@@ -64,40 +64,41 @@ La app decide por el `type` del problema, nunca por su `title` o `detail`.
 
 ## En vivo
 
-### Tablet horizontal (ancho ≥ 840 dp)
+### Tablet horizontal
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
 │ ● Notebook Iglesia                      18:42                    ⏱ 32:15 │
-├───────────────────────────────────────────────┬──────────────────────────┤
-│                                               │ SIGUE                    │
-│                                               │ ┌──────────────────────┐ │
-│                                               │ │                      │ │
-│            DIAPOSITIVA ACTUAL                 │ │   siguiente (16:9)   │ │
-│              (16:9, máximo)                   │ └──────────────────────┘ │
-│                                               │ NOTAS                    │
-│                                               │ Leer Juan 3:16 despacio. │
-│                                               │ Pausa antes de la        │
-│                                               │ pregunta…                │
-├───────────────────────────────────────────────┤                          │
-│ Diapositiva 6 de 23          Faltan 2 clics   │                          │
-└───────────────────────────────────────────────┴──────────────────────────┘
+├──────────────────────────────────────────────────────────────────────────┤
+│ EN PANTALLA                          COMPLETA                            │
+│ ┌──────────────────────────────────┐ ┌──────────────────────────────────┐│
+│ │ lo que se proyecta ahora,        │ │ la diapositiva con todas sus     ││
+│ │ solo con lo que ya apareció      │ │ animaciones (Slide.Export)       ││
+│ └──────────────────────────────────┘ └──────────────────────────────────┘│
+│ Diapositiva 6 de 23                                       Faltan 2 clics │
+│ SIGUE                 NOTAS                                              │
+│ ┌─────────────────┐   Leer Juan 3:16 despacio.                           │
+│ │ siguiente (16:9)│   Pausa antes de la pregunta…                        │
+│ └─────────────────┘                                                      │
+└──────────────────────────────────────────────────────────────────────────┘
 ```
 
-- Proporción 65/35. La columna derecha se puede ocultar desde ajustes (entonces la actual ocupa todo).
+- Arriba, dos marcos del mismo tamaño, 50/50, siempre los dos aunque muestren lo mismo, para que nada se mueva. Ocupan como mucho el 55 % del alto (45 % con menos de 480 dp de alto) y se achican juntos si no entran.
+- "EN PANTALLA" nunca muestra la exportación: sin captura queda el marco vacío con "Sin vista en vivo", porque la completa adelantaría contenido.
+- Entre capturas no hay parpadeo: la anterior queda hasta que la nueva está decodificada y cambia con el mismo fundido de 160 ms.
 - "Faltan N clics" solo aparece si la diapositiva tiene animaciones pendientes: avisa que el próximo clic no cambia de diapositiva. Con uno: "Falta 1 clic".
-- Si las notas pasan de 32 sp o no entran, el panel "Sigue" se reduce a una línea ("Sigue: diapositiva 8") y la proporción pasa a 50/50.
+- Con ancho de 600 dp o más en horizontal, "Sigue" (30 %) y las notas van lado a lado. Si las notas pasan de 32 sp o hay poca altura, "Sigue" se reduce a una línea ("Sigue: diapositiva 8"). Los dos se pueden ocultar desde ajustes.
 
-### Teléfono vertical (ancho < 600 dp)
+### Teléfono vertical
 
 ```
 ┌──────────────────────────┐
 │ ● Notebook   18:42 32:15 │
 ├──────────────────────────┤
-│                          │
-│    DIAPOSITIVA ACTUAL    │
-│                          │
-├──────────────────────────┤
+│ EN PANTALLA  COMPLETA    │
+│ ┌──────────┐ ┌──────────┐│
+│ │ proyect. │ │ completa ││
+│ └──────────┘ └──────────┘│
 │ 6 de 23   Faltan 2 clics │
 ├────────────┬─────────────┤
 │  siguiente │ SIGUE       │
@@ -108,26 +109,27 @@ La app decide por el `type` del problema, nunca por su `title` o `detail`.
 └──────────────────────────┘
 ```
 
-Ancho medio (600–840 dp): igual que la tablet con proporción 60/40 en horizontal, o como el teléfono en vertical.
+Tablet en vertical: como el teléfono. Teléfono en horizontal: como la tablet, con los marcos limitados por el alto.
 
 ### Estados
 
 | Estado (`UiState`) | Qué se ve | Texto |
 |---|---|---|
-| `Connecting` (de 0 a 15 s) | Logo chico + nombre de la notebook | "Conectando con {notebook}…" |
-| `NotFound` (desde los 15 s; sigue intentando) | Punto `danger` y los botones "Escanear el código QR", "Ingresar la dirección" y "Ajustes" | "No encuentro {notebook}" / "Fijate que la notebook esté prendida, con Atril abierto y en la misma red Wi-Fi que esta tablet. Sigo intentando." |
+| `Connecting` (de 0 a 15 s) | Logo chico + nombre de la notebook y el botón "Desvincular" | "Conectando con {notebook}…" |
+| `NotFound` (desde los 15 s; sigue intentando) | Punto `danger` y los botones "Escanear el código QR", "Ingresar la dirección", "Desvincular" (olvida la notebook y vuelve a la bienvenida para vincular otra) y "Ajustes" | "No encuentro {notebook}" / "Fijate que la notebook esté prendida, con Atril abierto y en la misma red Wi-Fi que esta tablet. Sigo intentando." |
 | `HostReinstalled` (en la dirección guardada responde otro `host.id`) | Pantalla de aviso con "Volver a conectar" | "Atril se reinstaló en la notebook. Volvé a conectar esta tablet." |
 | `WaitingForPowerPoint` | El glifo de Atril en grande | "Esperando PowerPoint en la notebook" |
 | `WaitingForShow` (presentación que todavía no tuvo show) | Título de la presentación si hay | "Esperando que empiece la presentación" |
 | `Live` (`running`) | Layout de arriba | "Diapositiva {n} de {total}" |
-| `Live` (`black`) | Actual al 20 % + cartel centrado | "La pantalla está en negro" |
-| `Live` (`white`) | Actual al 20 % + cartel | "La pantalla está en blanco" |
+| `Live` (sin captura: `screen: null`) | "EN PANTALLA" vacío con texto secundario; "COMPLETA" igual | "Sin vista en vivo" |
+| `Live` (`black`) | "EN PANTALLA" en negro con cartel; "COMPLETA" sigue a contraste completo | "La pantalla está en negro" |
+| `Live` (`white`) | "EN PANTALLA" en blanco con cartel; "COMPLETA" igual | "La pantalla está en blanco" |
 | `Live` (`paused`) | Chip en la fila del contador | "En pausa" |
 | `Live` (diapositiva oculta) | Chip en el contador | "Diapositiva oculta" |
 | `Live` (última) | "Sigue" reemplazado por | "Es la última diapositiva" |
 | `Live` (`busy` por más de 3 s) | Chip ámbar en la fila del contador, sin atenuar | "PowerPoint no responde" |
 | `Live` (más de 20 s sin bytes del host) | Punto ámbar y chip | "Conexión inestable" |
-| `Ended` (pantalla negra del final, o `show: null` con la misma presentación después de un show, por ejemplo con `Esc`) | Última diapositiva atenuada, con sus notas y su contador | "Terminó la presentación" |
+| `Ended` (pantalla negra del final, o `show: null` con la misma presentación después de un show, por ejemplo con `Esc`) | El cartel va en "EN PANTALLA"; "COMPLETA" atenuada, con sus notas y su contador | "Terminó la presentación" |
 | `Ended` (`notRunning` después de un show) | Igual | "Se cerró PowerPoint en la notebook" |
 | `Reconnecting` | Las imágenes al 40 %; notas, contador, reloj y cronómetro a contraste completo. Los primeros 3 s solo el punto ámbar; después el banner, en el lugar de la barra superior, sin mover la diapositiva | "Reconectando con la notebook…"; a los 60 s, "No puedo conectar con la notebook. Sigo intentando." |
 | `Unpaired` (401 durante un show) | Última diapositiva atenuada, banner y "Volver a conectar" | "Esta tablet se desvinculó de {notebook}" |
@@ -255,6 +257,7 @@ El tamaño efectivo de las notas (ajuste propio × escala de fuente del sistema)
 
 - Si la tablet no puede conectarse, el motivo reemplaza al QR, con su botón cuando hay algo para hacer ("Pedir permiso de nuevo").
 - Mientras faltan imágenes, en `warning`: "Faltan {n} imágenes: esperá antes de empezar la presentación".
+- Debajo de "{n} dispositivos vinculados", uno por línea: "{nombre} · Desvincular". Desvincular corta su conexión al instante y la tablet pasa a "Esta tablet se desvinculó de {notebook}".
 - Tema claro consistente en Windows 10 y 11 (Segoe UI Variable si existe, si no Segoe UI). No depende del modo oscuro de WinForms, que solo funciona en Windows 11.
 
 | Token (Windows) | Valor | Uso | Contraste sobre blanco |

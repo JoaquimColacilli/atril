@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using Atril.Core.Live;
 using Atril.Core.Protocol;
 using Atril.Core.Show;
 using Atril.Core.State;
@@ -20,11 +21,12 @@ internal sealed class PowerPointSession : IDisposable
     private static readonly TimeSpan ExportPeriod = TimeSpan.FromMilliseconds(60);
     private static readonly TimeSpan BusyPeriod = TimeSpan.FromSeconds(1);
 
-    private readonly StateStore _state;
+    private readonly ScreenFeed _feed;
     private readonly TimeProvider _time;
     private readonly SlideCache _cache;
     private readonly int _exportWidth;
     private readonly ILogger _logger;
+    private readonly Action<bool>? _attachment;
     private readonly Dictionary<string, int> _regenerations = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<int, int> _failures = [];
     private readonly List<int> _requested = [];
@@ -40,14 +42,17 @@ internal sealed class PowerPointSession : IDisposable
     private bool _imagesReadyLogged;
     private string? _version;
     private PowerPointDiagnostics _diagnostics = new(false, null, null, 0);
+    private ScreenKey? _screenKey;
+    private bool _triggered;
 
-    public PowerPointSession(StateStore state, TimeProvider time, SlideCache cache, int exportWidth, ILogger logger)
+    public PowerPointSession(ScreenFeed feed, TimeProvider time, SlideCache cache, int exportWidth, ILogger logger, Action<bool>? attachment = null)
     {
-        _state = state;
+        _feed = feed;
         _time = time;
         _cache = cache;
         _exportWidth = exportWidth;
         _logger = logger;
+        _attachment = attachment;
     }
 
     public PowerPointDiagnostics Diagnostics => Volatile.Read(ref _diagnostics);
@@ -63,7 +68,10 @@ internal sealed class PowerPointSession : IDisposable
         _owned = true;
         _version = application.Version;
         PowerPointLog.Attached(_logger, _version);
+        _attachment?.Invoke(true);
     }
+
+    public void Nudge() => _triggered = true;
 
     public TimeSpan Tick()
     {
@@ -84,7 +92,7 @@ internal sealed class PowerPointSession : IDisposable
             }
 
             var elapsed = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-            Publish(reading.Content, elapsed);
+            Publish(reading.Content, elapsed, reading.Window);
             if (Export(scope, reading))
             {
                 return ExportPeriod;
@@ -163,6 +171,7 @@ internal sealed class PowerPointSession : IDisposable
         _version = application.Version;
         PowerPointLog.Attached(_logger, _version);
         UpdateDiagnostics(false, 0);
+        _attachment?.Invoke(true);
         return true;
     }
 
@@ -181,7 +190,7 @@ internal sealed class PowerPointSession : IDisposable
 
             _model = null;
             _show = null;
-            return new Reading(new HostContent(PowerPointStatus.Connected, null, null), null, null);
+            return new Reading(new HostContent(PowerPointStatus.Connected, null, null), null, null, 0);
         }
 
         var windows = scope.Track(application.SlideShowWindows);
@@ -191,7 +200,7 @@ internal sealed class PowerPointSession : IDisposable
         if (window is null)
         {
             _show = null;
-            return new Reading(new HostContent(PowerPointStatus.Connected, Info(model), null), presentation, model);
+            return new Reading(new HostContent(PowerPointStatus.Connected, Info(model), null), presentation, model, 0);
         }
 
         var view = scope.Track(window.View);
@@ -225,7 +234,9 @@ internal sealed class PowerPointSession : IDisposable
         }
 
         var show = SnapshotBuilder.Show(model, new ShowReading(status, current, clicks, tracker.StartedAt), index => ImagePath(model.Id, index));
-        return new Reading(new HostContent(PowerPointStatus.Connected, Info(model), show), presentation, model);
+        var key = new ScreenKey(model.Id, current, clicks?.Done, status);
+        var handle = key.Capturable && (key != _screenKey || _triggered) ? (nint)window.HWND : 0;
+        return new Reading(new HostContent(PowerPointStatus.Connected, Info(model), show), presentation, model, handle);
     }
 
     private PresentationModel EnsureModel(ComScope scope, PowerPointInterop.Presentation presentation)
@@ -391,7 +402,7 @@ internal sealed class PowerPointSession : IDisposable
         }
     }
 
-    private void Publish(HostContent content, long elapsedMilliseconds)
+    private void Publish(HostContent content, long elapsedMilliseconds, nint window = 0)
     {
         var previous = _published.Show;
         _published = content;
@@ -400,7 +411,16 @@ internal sealed class PowerPointSession : IDisposable
             PowerPointLog.ShowChanged(_logger, show.Status, show.Current.Index, show.Position, show.Total, elapsedMilliseconds);
         }
 
-        _state.Update(content);
+        var key = ScreenKey.Of(content);
+        if (key == _screenKey && !_triggered)
+        {
+            _feed.Refresh(content);
+            return;
+        }
+
+        _screenKey = key;
+        _triggered = false;
+        _feed.Change(content, key is { Capturable: true } && window != 0 ? ScreenTargets.For(window) : null);
     }
 
     private void Detach(string reason)
@@ -417,6 +437,7 @@ internal sealed class PowerPointSession : IDisposable
         {
             ComScope.Release(application);
             PowerPointLog.Detached(_logger, reason);
+            _attachment?.Invoke(false);
         }
     }
 
@@ -458,7 +479,7 @@ internal sealed class PowerPointSession : IDisposable
     private static bool IsVisible(PowerPointInterop.Application application) =>
         !PresentationReader.TryLateBoolean(application, late => late.Visible, out var visible) || visible;
 
-    private sealed record Reading(HostContent Content, PowerPointInterop.Presentation? Presentation, PresentationModel? Model);
+    private sealed record Reading(HostContent Content, PowerPointInterop.Presentation? Presentation, PresentationModel? Model, nint Window);
 
     private sealed record ShowTracker(string PresentationId, DateTimeOffset StartedAt, int Current, ShowStatus Status, ClickProgress? Clicks, long ChangedAt, bool SlideChanged);
 }

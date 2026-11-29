@@ -1,6 +1,6 @@
 # ADR-0009: Sin eventos COM en el MVP; reconciliación a 250 ms
 
-**Estado:** Aceptada
+**Estado:** Reemplazada en parte por ADR-0011: desde v0.1.1 los eventos se escuchan en un STA propio, solo como disparadores de captura
 **Fecha:** 2026-11-29
 **Decide:** el agente, con la revisión de ingeniería del MVP
 

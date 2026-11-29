@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Atril.Core.Devices;
+using Atril.Core.Live;
 using Atril.Core.Pairing;
 using Atril.Core.Presentation;
 using Atril.Core.Protocol;
@@ -36,7 +37,7 @@ public sealed class ServerHarness : IAsyncDisposable
         Pairing = new PairingCodeIssuer(Time, () => 482913);
         Connections = new ConnectionTracker(Devices);
         App = AtrilServer.Create(
-            new AtrilServerServices(State, Devices, Pairing, Presentations, Connections, Time),
+            new AtrilServerServices(State, Devices, Pairing, Presentations, Connections, Time, Live),
             new AtrilServerOptions(),
             builder =>
             {
@@ -55,6 +56,8 @@ public sealed class ServerHarness : IAsyncDisposable
     public PairingCodeIssuer Pairing { get; }
 
     public FakePresentationSource Presentations { get; } = new();
+
+    public LiveCaptures Live { get; } = new();
 
     public ConnectionTracker Connections { get; }
 

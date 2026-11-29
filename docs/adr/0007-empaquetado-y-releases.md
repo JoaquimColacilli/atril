@@ -35,7 +35,7 @@ Joaco quiere un release con sus instaladores: algo que se instale en la notebook
 
 ## Consecuencias
 - El instalador no está firmado: SmartScreen muestra "Windows protegió tu PC" → "Más información" → "Ejecutar de todas formas". Firmar (por ejemplo con Azure Trusted Signing) queda para después.
-- Sin la keystore no se pueden publicar actualizaciones del APK: backup obligatorio.
+- Sin la keystore no se pueden publicar actualizaciones del APK. Joaco decidió (29/11/2026) guardarla solo en su PC (`%USERPROFILE%\.atril`), sin copia externa: si se pierde, la app se desinstala, se instala la nueva y se vuelve a emparejar.
 - Si el repo pasa a público, se prende la actualización automática del host y se puede usar Obtainium en la tablet.
 
 ## Actualización (29/11/2026, MVP)

@@ -83,6 +83,7 @@ La PC de Joaco no tiene PowerPoint, así que el adaptador se prueba de verdad en
 - Si PowerPoint no está abierto, lo abre solo para la prueba y lo cierra al final. Si está abierto sin presentaciones (lo abrió una persona), se engancha por la ROT como en el culto y al final pide cerrarlo con la X para verificar que `POWERPNT.EXE` termina en menos de 10 s.
 - Arma por COM una presentación temporal (6 diapositivas 16:9, la 3 con 3 animaciones, la 5 oculta, notas con acentos, saltos de línea y emojis), corre el show con el mismo actor del host y prueba: enganche, metadatos y notas, inicio, avanzar, clics, oculta, negro, blanco, última, fin, salida, exportación de las 6 imágenes, eventos recibidos (ADR-0009), cierre y que `POWERPNT.EXE` termine.
 - Mide la latencia `View.Next()` → snapshot con y sin una exportación en curso, y la duración de cada exportación.
+- Vista en vivo (ADR-0011): captura la ventana del show (tamaño, posición, milisegundos de captura y de JPEG, y si salió negra, que es la señal para sumar Desktop Duplication); mide, después de un clic, cuándo llega la primera captura y cuándo se queda quieta; y hace 4 rondas de clics (una de calentamiento) midiendo la CPU de Atril y de PowerPoint. Falla si Atril pasa del 2 % de media o del 15 % de pico.
 - Escribe `logs\selftest-<fecha>.txt` con OK o FALLA por paso, sus milisegundos, la versión y bitness de PowerPoint y cuántos eventos llegaron, y lo muestra en una ventana al terminar. Sale con 0 si todo dio OK y con 1 si algo falló.
 
 ### Rendimiento del host
@@ -172,8 +173,8 @@ El agente maneja el celular por `adb` (instalar, abrir, `input tap` sobre coorde
 6. Tablet: instalar el APK, "Buscar la notebook", elegirla y escribir el código.
 7. F5 en la notebook con el proyector: la tablet muestra la 1.
 8. Diez clics rápidos con el clicker: la tablet termina en la diapositiva correcta.
-9. Diapositiva con animaciones: "Faltan N clics" correcto.
-10. `B` (negro), `W` (blanco) y volver.
+9. Diapositiva con animaciones: "Faltan N clics" correcto. Con tres apariciones por clic, "EN PANTALLA" muestra cada paso y "COMPLETA" la diapositiva entera, sin parpadeos entre capturas y sin que la animación se trabe en el proyector. Con una transición o un video o animación en loop, la vista en vivo se actualiza y se queda quieta a los 4 s como mucho.
+10. `B` (negro), `W` (blanco) y volver: "EN PANTALLA" en negro o blanco con su cartel y "COMPLETA" intacta.
 11. Última diapositiva: "Es la última diapositiva". `Esc`: "Terminó la presentación".
 12. Wi-Fi de la tablet apagado 20 s: "Reconectando…" y vuelta en menos de 5 s.
 13. Cerrar y abrir PowerPoint: "Esperando PowerPoint" y vuelta.

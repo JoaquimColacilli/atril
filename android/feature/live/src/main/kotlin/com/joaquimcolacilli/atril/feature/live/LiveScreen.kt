@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -48,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -60,6 +62,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -89,6 +92,7 @@ data class LiveActions(
     val onNotesSize: (LiveMetrics, Int) -> Unit,
     val onToggleNext: () -> Unit,
     val onToggleNotes: () -> Unit,
+    val onUnpair: () -> Unit,
 )
 
 @Immutable
@@ -118,7 +122,6 @@ fun LiveScreen(
             }
         val wide = maxWidth.value >= MEDIUM_MIN_DP && maxWidth > maxHeight
         val short = maxHeight.value < SHORT_MAX_DP
-        val side = if (maxWidth.value >= EXPANDED_MIN_DP) 0.35f else 0.40f
         when (state) {
             LiveUiState.Loading -> {}
 
@@ -126,7 +129,13 @@ fun LiveScreen(
                 MessageScreen(
                     title = stringResource(R.string.live_connecting, state.hostName),
                     top = { AtrilGlyph(size = 48.dp) },
-                )
+                ) {
+                    AtrilSecondaryButton(
+                        stringResource(R.string.live_unpair),
+                        actions.onUnpair,
+                        Modifier.fillMaxWidth(),
+                    )
+                }
             }
 
             is LiveUiState.NotFound -> {
@@ -143,6 +152,11 @@ fun LiveScreen(
                     AtrilSecondaryButton(
                         stringResource(R.string.action_enter_address),
                         actions.onEnterAddress,
+                        Modifier.fillMaxWidth(),
+                    )
+                    AtrilSecondaryButton(
+                        stringResource(R.string.live_unpair),
+                        actions.onUnpair,
                         Modifier.fillMaxWidth(),
                     )
                     AtrilSecondaryButton(
@@ -191,7 +205,7 @@ fun LiveScreen(
 
             is LiveUiState.Slides -> {
                 LiveControls(metrics, settings, actions, controlsVisible) {
-                    Slides(state, settings, metrics, wide, side, short, actions)
+                    Slides(state, settings, metrics, wide, short, actions)
                 }
             }
         }
@@ -250,7 +264,6 @@ private fun Slides(
     settings: LiveSettings,
     metrics: LiveMetrics,
     wide: Boolean,
-    sideFraction: Float,
     short: Boolean,
     actions: LiveActions,
 ) {
@@ -265,60 +278,38 @@ private fun Slides(
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(liveInsets())) {
         TopBarRow(state.bar, metrics, actions.onReconnect)
-        if (wide) {
-            val hasSide = settings.showNext || settings.showNotes
-            val side = if (notes.large) 0.5f else sideFraction
-            Row(
-                Modifier
-                    .weight(
-                        1f,
-                    ).fillMaxWidth()
-                    .padding(start = metrics.margin, end = metrics.margin, bottom = metrics.margin),
-            ) {
-                Column(Modifier.weight(if (hasSide) 1f - side else 1f).fillMaxHeight()) {
-                    CurrentSlide(
-                        slide,
-                        state.source,
-                        connection,
-                        metrics,
-                        Modifier.weight(1f, fill = false).fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    CounterRow(slide, connection, metrics, full = true)
-                }
-                if (hasSide) {
-                    Spacer(Modifier.width(metrics.margin))
-                    SidePanel(
+        BoxWithConstraints(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(start = metrics.margin, end = metrics.margin, bottom = metrics.margin),
+        ) {
+            val pairHeight = maxHeight * if (short) SHORT_PAIR_FRACTION else PAIR_FRACTION
+            Column(Modifier.fillMaxSize()) {
+                SlidePair(slide, state.source, connection, metrics, pairHeight)
+                Spacer(Modifier.height(if (wide) 12.dp else 8.dp))
+                CounterRow(slide, connection, metrics, full = wide)
+                if (wide) {
+                    NextAndNotes(
                         slide,
                         state.source,
                         settings,
                         metrics,
                         notes,
                         notes.large || short,
-                        Modifier.weight(side).fillMaxHeight(),
+                        Modifier.weight(1f),
                     )
-                }
-            }
-        } else {
-            Column(
-                Modifier
-                    .weight(
-                        1f,
-                    ).fillMaxWidth()
-                    .padding(start = metrics.margin, end = metrics.margin, bottom = metrics.margin),
-            ) {
-                CurrentSlide(slide, state.source, connection, metrics, Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                CounterRow(slide, connection, metrics, full = false)
-                if (settings.showNext) {
-                    Spacer(Modifier.height(12.dp))
-                    NextRow(slide, state.source, metrics)
-                }
-                if (settings.showNotes) {
-                    Spacer(Modifier.height(16.dp))
-                    SectionLabel(R.string.live_label_notes, metrics)
-                    Spacer(Modifier.height(8.dp))
-                    Notes(slide, notes.size, Modifier.weight(1f), AtrilTheme.colors.background)
+                } else {
+                    if (settings.showNext) {
+                        Spacer(Modifier.height(12.dp))
+                        NextRow(slide, state.source, metrics)
+                    }
+                    if (settings.showNotes) {
+                        Spacer(Modifier.height(16.dp))
+                        SectionLabel(R.string.live_label_notes, metrics)
+                        Spacer(Modifier.height(8.dp))
+                        Notes(slide, notes.size, Modifier.weight(1f), AtrilTheme.colors.background)
+                    }
                 }
             }
         }
@@ -457,66 +448,162 @@ private fun clockText(now: Long): String {
 }
 
 @Composable
-private fun CurrentSlide(
+private fun SlidePair(
     slide: SlideContent,
     source: SlideSource,
     connection: Connection,
     metrics: LiveMetrics,
-    modifier: Modifier,
+    limit: Dp,
 ) {
-    val notice =
-        when {
-            slide.ended == EndReason.ShowEnded -> R.string.live_ended
-            slide.ended == EndReason.PowerPointClosed -> R.string.live_powerpoint_closed
-            slide.projection == Projection.Black -> R.string.live_black
-            slide.projection == Projection.White -> R.string.live_white
-            else -> null
-        }
     val disconnected =
         (connection is Connection.Reconnecting && connection.notice != null) || connection == Connection.Unpaired
-    val alpha =
-        when {
-            slide.ended == null && slide.projection != Projection.Normal -> PROJECTION_DIM
-            slide.ended != null || disconnected -> DISCONNECTED_DIM
-            else -> 1f
+    val dim = if (slide.ended != null || disconnected) DISCONNECTED_DIM else 1f
+    val labelSpace = with(LocalDensity.current) { metrics.label.fontSize.toDp() } * LABEL_LINE + PANE_LABEL_GAP
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        var width = (maxWidth - PANE_GAP) / 2
+        var height = width / slide.aspectRatio
+        if (height + labelSpace > limit) {
+            height = (limit - labelSpace).coerceAtLeast(0.dp)
+            width = height * slide.aspectRatio
         }
-    Box(modifier, contentAlignment = Alignment.TopStart) {
-        SlideFrame(metrics, Modifier.aspectRatio(slide.aspectRatio)) {
-            Crossfade(
-                targetState = slide.index to slide.image,
-                animationSpec = tween(SLIDE_FADE_MILLIS, easing = FastOutSlowInEasing),
-                label = "slide",
-            ) { (index, image) ->
-                SlideImage(source, image, Modifier.fillMaxSize().alpha(alpha)) {
-                    Column(
-                        modifier = Modifier.fillMaxSize().background(AtrilTheme.colors.surface),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text("$index", style = metrics.slideNumber, color = AtrilTheme.colors.textPrimary)
-                        Text(
-                            stringResource(R.string.live_image_pending),
-                            style = metrics.chip,
-                            color = AtrilTheme.colors.textSecondary,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(PANE_GAP, Alignment.CenterHorizontally),
+        ) {
+            Pane(R.string.live_label_screen, width, height, metrics) { LiveContent(slide, source, metrics, dim) }
+            Pane(R.string.live_label_full, width, height, metrics) { FullContent(slide, source, metrics, dim) }
+        }
+    }
+}
+
+@Composable
+private fun Pane(
+    label: Int,
+    width: Dp,
+    height: Dp,
+    metrics: LiveMetrics,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Column(Modifier.width(width)) {
+        SectionLabel(label, metrics)
+        Spacer(Modifier.height(PANE_LABEL_GAP))
+        SlideFrame(metrics, Modifier.size(width, height), content)
+    }
+}
+
+@Composable
+private fun BoxScope.LiveContent(
+    slide: SlideContent,
+    source: SlideSource,
+    metrics: LiveMetrics,
+    dim: Float,
+) {
+    when (val live = slide.live) {
+        is LiveView.Capture -> {
+            LiveImage(source, live.path, Modifier.fillMaxSize().alpha(dim))
+        }
+
+        LiveView.Black -> {
+            Box(Modifier.fillMaxSize().background(Color.Black))
+            PaneNotice(R.string.live_black, metrics, plain = false)
+        }
+
+        LiveView.White -> {
+            Box(Modifier.fillMaxSize().background(Color.White))
+            PaneNotice(R.string.live_white, metrics, plain = false)
+        }
+
+        LiveView.Unavailable -> {
+            when (slide.ended) {
+                EndReason.ShowEnded -> PaneNotice(R.string.live_ended, metrics, plain = false)
+                EndReason.PowerPointClosed -> PaneNotice(R.string.live_powerpoint_closed, metrics, plain = false)
+                null -> PaneNotice(R.string.live_no_screen, metrics, plain = true)
             }
-            if (notice != null) {
-                Text(
-                    text = stringResource(notice),
-                    style = metrics.notice,
-                    color = AtrilTheme.colors.textPrimary,
-                    textAlign = TextAlign.Center,
-                    modifier =
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.PaneNotice(
+    text: Int,
+    metrics: LiveMetrics,
+    plain: Boolean,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Text(
+        text = stringResource(text),
+        style = metrics.chip,
+        color = if (plain) AtrilTheme.colors.textSecondary else AtrilTheme.colors.textPrimary,
+        textAlign = TextAlign.Center,
+        modifier =
+            Modifier
+                .align(Alignment.Center)
+                .padding(8.dp)
+                .then(
+                    if (plain) {
                         Modifier
-                            .align(Alignment.Center)
-                            .padding(16.dp)
-                            .background(AtrilTheme.colors.surfaceRaised, RoundedCornerShape(12.dp))
-                            .border(1.dp, AtrilTheme.colors.outline, RoundedCornerShape(12.dp))
-                            .padding(horizontal = 24.dp, vertical = 16.dp),
+                    } else {
+                        Modifier
+                            .background(AtrilTheme.colors.surfaceRaised, shape)
+                            .border(1.dp, AtrilTheme.colors.outline, shape)
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    },
+                ),
+    )
+}
+
+@Composable
+private fun FullContent(
+    slide: SlideContent,
+    source: SlideSource,
+    metrics: LiveMetrics,
+    dim: Float,
+) {
+    Crossfade(
+        targetState = slide.index to slide.image,
+        animationSpec = tween(SLIDE_FADE_MILLIS, easing = FastOutSlowInEasing),
+        label = "slide",
+    ) { (index, image) ->
+        SlideImage(source, image, Modifier.fillMaxSize().alpha(dim)) {
+            Column(
+                modifier = Modifier.fillMaxSize().background(AtrilTheme.colors.surface),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("$index", style = metrics.chip, color = AtrilTheme.colors.textPrimary)
+                Text(
+                    stringResource(R.string.live_image_pending),
+                    style = metrics.chip,
+                    color = AtrilTheme.colors.textSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 8.dp),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveImage(
+    source: SlideSource,
+    path: String,
+    modifier: Modifier,
+) {
+    val images = LocalSlideImages.current
+    var shown by remember { mutableStateOf<String?>(null) }
+    Box(modifier) {
+        Crossfade(
+            targetState = shown,
+            animationSpec = tween(SLIDE_FADE_MILLIS, easing = FastOutSlowInEasing),
+            label = "live",
+        ) { visible ->
+            if (visible != null) {
+                images.image(source, visible, Modifier.fillMaxSize(), {}, {})
+            }
+        }
+        if (path != shown) {
+            key(path) {
+                images.image(source, path, Modifier.fillMaxSize().alpha(0f), {}, { shown = path })
             }
         }
     }
@@ -647,7 +734,7 @@ private fun SectionLabel(
 }
 
 @Composable
-private fun SidePanel(
+private fun NextAndNotes(
     slide: SlideContent,
     source: SlideSource,
     settings: LiveSettings,
@@ -656,35 +743,40 @@ private fun SidePanel(
     compactNext: Boolean,
     modifier: Modifier,
 ) {
-    val panel = AtrilTheme.colors.surface
-    Column(modifier.background(panel, RoundedCornerShape(metrics.slideRadius)).padding(20.dp)) {
+    if (!settings.showNext && !settings.showNotes) {
+        return
+    }
+    Row(modifier.fillMaxWidth().padding(top = 16.dp)) {
         if (settings.showNext) {
-            val next = slide.next
-            if (compactNext) {
-                Text(
-                    text =
-                        if (next is NextContent.Slide) {
-                            stringResource(
-                                R.string.live_next_number,
-                                next.index,
-                            )
-                        } else {
-                            stringResource(R.string.live_last)
-                        },
-                    style = metrics.chip,
-                    color = AtrilTheme.colors.textPrimary,
-                )
-            } else {
-                SectionLabel(R.string.live_label_next, metrics)
-                Spacer(Modifier.height(8.dp))
-                NextSlide(next, slide.aspectRatio, source, metrics, Modifier.fillMaxWidth())
+            Column(Modifier.weight(if (settings.showNotes) NEXT_FRACTION else 1f).fillMaxHeight()) {
+                val next = slide.next
+                if (compactNext) {
+                    Text(
+                        text =
+                            if (next is NextContent.Slide) {
+                                stringResource(R.string.live_next_number, next.index)
+                            } else {
+                                stringResource(R.string.live_last)
+                            },
+                        style = metrics.chip,
+                        color = AtrilTheme.colors.textPrimary,
+                    )
+                } else {
+                    SectionLabel(R.string.live_label_next, metrics)
+                    Spacer(Modifier.height(8.dp))
+                    NextSlide(next, slide.aspectRatio, source, metrics, Modifier)
+                }
             }
-            Spacer(Modifier.height(24.dp))
+        }
+        if (settings.showNext && settings.showNotes) {
+            Spacer(Modifier.width(metrics.margin))
         }
         if (settings.showNotes) {
-            SectionLabel(R.string.live_label_notes, metrics)
-            Spacer(Modifier.height(8.dp))
-            Notes(slide, notes.size, Modifier.weight(1f), panel)
+            Column(Modifier.weight(if (settings.showNext) 1f - NEXT_FRACTION else 1f).fillMaxHeight()) {
+                SectionLabel(R.string.live_label_notes, metrics)
+                Spacer(Modifier.height(8.dp))
+                Notes(slide, notes.size, Modifier.weight(1f), AtrilTheme.colors.background)
+            }
         }
     }
 }
@@ -801,12 +893,16 @@ private fun Notes(
 
 private const val TABLET_MIN_DP = 600f
 private const val MEDIUM_MIN_DP = 600f
-private const val EXPANDED_MIN_DP = 840f
 private const val SHORT_MAX_DP = 480f
+private const val PAIR_FRACTION = 0.55f
+private const val SHORT_PAIR_FRACTION = 0.45f
+private const val NEXT_FRACTION = 0.3f
+private const val LABEL_LINE = 1.5f
+private val PANE_GAP = 12.dp
+private val PANE_LABEL_GAP = 6.dp
 private const val LARGE_NOTES_SP = 32f
 private const val TICK_MILLIS = 1_000L
 private const val SLIDE_FADE_MILLIS = 160
 private const val IMAGE_RETRY_MILLIS = 3_000L
-private const val PROJECTION_DIM = 0.2f
 private const val DISCONNECTED_DIM = 0.4f
 private const val NEXT_THUMB_FRACTION = 0.4f

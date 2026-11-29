@@ -15,9 +15,11 @@ internal sealed class StaActor : IDisposable
     private readonly Func<TimeSpan> _tick;
     private readonly Action _shutdown;
     private readonly ILogger _logger;
+    private readonly Stopwatch _clock = new();
+    private TimeSpan _nextTick;
     private volatile bool _stopping;
 
-    public StaActor(string name, Func<TimeSpan> tick, Action shutdown, ILogger logger)
+    public StaActor(string name, Func<TimeSpan> tick, Action shutdown, ILogger logger, ThreadPriority priority = ThreadPriority.BelowNormal)
     {
         _tick = tick;
         _shutdown = shutdown;
@@ -26,7 +28,7 @@ internal sealed class StaActor : IDisposable
         {
             IsBackground = true,
             Name = name,
-            Priority = ThreadPriority.BelowNormal,
+            Priority = priority,
         };
         _thread.SetApartmentState(ApartmentState.STA);
     }
@@ -38,6 +40,15 @@ internal sealed class StaActor : IDisposable
         _commands.Enqueue(command);
         _wake.Set();
     }
+
+    public void Soon(TimeSpan delay) => Post(() =>
+    {
+        var due = _clock.Elapsed + delay;
+        if (due < _nextTick)
+        {
+            _nextTick = due;
+        }
+    });
 
     public void Dispose()
     {
@@ -54,13 +65,12 @@ internal sealed class StaActor : IDisposable
     private void Run()
     {
         using var filter = MessageFilter.Register();
-        var clock = Stopwatch.StartNew();
-        var nextTick = TimeSpan.Zero;
+        _clock.Start();
         try
         {
             while (!_stopping)
             {
-                var remaining = nextTick - clock.Elapsed;
+                var remaining = _nextTick - _clock.Elapsed;
                 if (remaining > TimeSpan.Zero)
                 {
                     MessagePump.Wait(_wake, remaining);
@@ -75,11 +85,11 @@ internal sealed class StaActor : IDisposable
                     Guard(command);
                 }
 
-                if (!_stopping && clock.Elapsed >= nextTick)
+                if (!_stopping && _clock.Elapsed >= _nextTick)
                 {
                     var delay = FailureDelay;
                     Guard(() => delay = _tick());
-                    nextTick = clock.Elapsed + delay;
+                    _nextTick = _clock.Elapsed + delay;
                 }
             }
         }

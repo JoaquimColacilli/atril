@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
+using Atril.Core.Live;
 using Atril.Core.Protocol;
 using Atril.Core.State;
 using Atril.PowerPoint.Adapter;
@@ -28,7 +29,7 @@ public sealed record SelfTestReport(int ExitCode, string PowerPointVersion, stri
         builder.AppendLine(CultureInfo.InvariantCulture, $"Autoprueba de Atril {atrilVersion} · {DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss zzz}");
         builder.AppendLine(CultureInfo.InvariantCulture, $"Windows {Environment.OSVersion.Version} · {(Environment.Is64BitOperatingSystem ? "64" : "32")} bits");
         builder.AppendLine(CultureInfo.InvariantCulture, $"PowerPoint {PowerPointVersion} · {PowerPointBitness}");
-        builder.AppendLine(CultureInfo.InvariantCulture, $"Eventos SlideShowNextSlide recibidos: {EventsReceived}");
+        builder.AppendLine(CultureInfo.InvariantCulture, $"Eventos del show recibidos (NextSlide, NextClick, OnNext, OnPrevious): {EventsReceived}");
         builder.AppendLine(CultureInfo.InvariantCulture, $"Resultado: {(ExitCode == AllPassed ? "OK" : "FALLA")} (código {ExitCode})");
         builder.AppendLine();
         foreach (var step in Steps)
@@ -54,22 +55,28 @@ public static class PowerPointSelfTest
     private const int AnimatedSlide = 3;
     private const int HiddenSlide = 5;
     private const int ExportWidth = 1600;
+    private const int MeasuredRounds = 3;
+    private const int CpuMeanBudget = 2;
+    private const int CpuPeakBudget = 15;
     private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan SettleWatch = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan ClickPause = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan CpuSample = TimeSpan.FromMilliseconds(100);
 
     public static readonly string FirstNotes = "Saludo y bienvenida.\nLeer Juan 3:16 despacio: ¿qué significa «de tal manera»?\nGracias 🙌";
 
-    public static SelfTestReport Run(SelfTestOptions options, ISelfTestUser user, ILogger logger)
+    public static SelfTestReport Run(SelfTestOptions options, ISelfTestUser user, IScreenGrabber grabber, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(options);
         SelfTestReport? report = null;
-        var thread = new Thread(() => report = RunOnSta(options, user, logger)) { Name = "Atril self-test" };
+        var thread = new Thread(() => report = RunOnSta(options, user, grabber, logger)) { Name = "Atril self-test" };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         thread.Join();
         return report!;
     }
 
-    private static SelfTestReport RunOnSta(SelfTestOptions options, ISelfTestUser user, ILogger logger)
+    private static SelfTestReport RunOnSta(SelfTestOptions options, ISelfTestUser user, IScreenGrabber grabber, ILogger logger)
     {
         var steps = new List<SelfTestStep>();
         using var filter = MessageFilter.Register();
@@ -111,16 +118,18 @@ public static class PowerPointSelfTest
         }
 
         var version = Safe(() => application.Version) ?? "-";
-        var counter = new EventCounter();
         var workDirectory = Directory.CreateTempSubdirectory("atril-selftest-").FullName;
         using var state = new StateStore(new HostInfo("h_0000000000000000", "Autoprueba", "0.0.0"), TimeProvider.System);
+        using var feed = new ScreenFeed(state, new LiveCaptures(), grabber, TimeProvider.System);
+        feed.Start();
         var cache = new SlideCache(Path.Combine(workDirectory, "slides"));
-        var session = new PowerPointSession(state, TimeProvider.System, cache, ExportWidth, logger);
+        var session = new PowerPointSession(feed, TimeProvider.System, cache, ExportWidth, logger);
+        var counter = new EventCounter(session.Nudge);
         session.Adopt(application);
         var subscribed = Subscribe(application, counter, steps);
         try
         {
-            RunScenario(application, session, cache, steps);
+            RunScenario(application, new Scenario(session, cache, state, grabber), steps);
         }
         catch (COMException exception)
         {
@@ -130,7 +139,7 @@ public static class PowerPointSelfTest
         {
             if (subscribed)
             {
-                Safe(() => application.SlideShowNextSlide -= counter.OnNextSlide);
+                Unsubscribe(application, counter);
             }
         }
 
@@ -140,8 +149,10 @@ public static class PowerPointSelfTest
         return new SelfTestReport(failed ? SelfTestReport.SomeFailed : SelfTestReport.AllPassed, version, Bitness(), counter.Count, steps);
     }
 
-    private static void RunScenario(PowerPointInterop.Application application, PowerPointSession session, SlideCache cache, List<SelfTestStep> steps)
+    private static void RunScenario(PowerPointInterop.Application application, Scenario scenario, List<SelfTestStep> steps)
     {
+        var session = scenario.Session;
+        var cache = scenario.Cache;
         using var scope = new ComScope();
         var clock = Stopwatch.StartNew();
         var presentation = TestPresentation.Build(scope, application, SlideCount, AnimatedSlide, HiddenSlide, index => index == 1 ? FirstNotes : $"Notas de la diapositiva {index}");
@@ -166,6 +177,7 @@ public static class PowerPointSelfTest
         var view = scope.Track(window.View);
         var running = WaitFor(session, () => session.Published.Show is { Status: ShowStatus.Running, Position: 1, Total: SlideCount - 1 }, StepTimeout);
         steps.Add(new SelfTestStep("Iniciar el show", running, clock.ElapsedMilliseconds, Describe(session)));
+        steps.Add(CaptureWindow(scenario.Grabber, (nint)window.HWND));
 
         clock.Restart();
         view.Next();
@@ -178,6 +190,8 @@ public static class PowerPointSelfTest
         view.Next();
         var after = WaitFor(session, () => session.Published.Show?.Current is { Index: AnimatedSlide, Clicks: { Done: 1, Total: 3 } }, StepTimeout);
         steps.Add(new SelfTestStep("Clics de animación", before && after, clock.ElapsedMilliseconds, Describe(session)));
+        steps.Add(LiveClick(session, scenario.State, view));
+        steps.Add(CpuDuringClicks(session, view));
 
         clock.Restart();
         ((dynamic)view).GotoSlide(HiddenSlide);
@@ -298,11 +312,113 @@ public static class PowerPointSelfTest
         return string.Create(CultureInfo.InvariantCulture, $"{width}×{height}");
     }
 
+    private static SelfTestStep CaptureWindow(IScreenGrabber grabber, nint window)
+    {
+        const string Name = "Captura de la ventana del show";
+        var clock = Stopwatch.StartNew();
+        if (ScreenTargets.For(window) is not { } target)
+        {
+            return new SelfTestStep(Name, false, clock.ElapsedMilliseconds, "no se pudo leer el rectángulo de la ventana del show");
+        }
+
+        using var frame = grabber.Grab(target);
+        var grabbed = clock.ElapsedMilliseconds;
+        var encoded = frame?.Encode();
+        var encodedIn = clock.ElapsedMilliseconds - grabbed;
+        var detail = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{target.Width}×{target.Height} en ({target.Left}, {target.Top}); captura {grabbed} ms, JPEG {encodedIn} ms, {(encoded?.Length ?? 0) / 1024} KB");
+        var problem = frame switch
+        {
+            null => "; la captura falló",
+            { Blank: true } => "; salió negra: hace falta Desktop Duplication",
+            _ => string.Empty,
+        };
+        return new SelfTestStep(Name, frame is { Blank: false } && encoded is not null, clock.ElapsedMilliseconds, detail + problem);
+    }
+
+    private static SelfTestStep LiveClick(PowerPointSession session, StateStore state, PowerPointInterop.SlideShowView view)
+    {
+        var before = state.Current.Show?.Current.Screen;
+        var clock = Stopwatch.StartNew();
+        view.Next();
+        var arrived = WaitFor(session, () => state.Current.Show?.Current.Screen is { } screen && screen != before, StepTimeout);
+        var first = clock.ElapsedMilliseconds;
+        var last = first;
+        var screen = state.Current.Show?.Current.Screen;
+        while (arrived && clock.Elapsed < TimeSpan.FromMilliseconds(first) + SettleWatch)
+        {
+            session.Tick();
+            MessagePump.PumpFor(TimeSpan.FromMilliseconds(20));
+            if (state.Current.Show?.Current.Screen is { } current && current != screen)
+            {
+                screen = current;
+                last = clock.ElapsedMilliseconds;
+            }
+        }
+
+        return new SelfTestStep(
+            "Vista en vivo después de un clic",
+            arrived,
+            clock.ElapsedMilliseconds,
+            arrived ? $"primera captura a los {first} ms, imagen quieta a los {last} ms" : "no llegó ninguna captura");
+    }
+
+    private static SelfTestStep CpuDuringClicks(PowerPointSession session, PowerPointInterop.SlideShowView view)
+    {
+        var clock = Stopwatch.StartNew();
+        ClickRound(session, view, meter: null);
+        using var atril = new CpuMeter(Process.GetCurrentProcess());
+        using var powerPoint = CpuMeter.ForPowerPoint();
+        for (var round = 0; round < MeasuredRounds; round++)
+        {
+            ClickRound(session, view, atril, powerPoint);
+        }
+
+        var ok = atril.Mean < CpuMeanBudget && atril.Peak < CpuPeakBudget;
+        var detail = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{MeasuredRounds * 4} cambios: Atril media {atril.Mean:0.0} % y pico {atril.Peak:0.0} % (presupuesto < {CpuMeanBudget} % y < {CpuPeakBudget} %); PowerPoint media {powerPoint?.Mean ?? 0:0.0} % y pico {powerPoint?.Peak ?? 0:0.0} %; {Environment.ProcessorCount} núcleos");
+        return new SelfTestStep("CPU durante clics con captura", ok, clock.ElapsedMilliseconds, detail);
+    }
+
+    private static void ClickRound(PowerPointSession session, PowerPointInterop.SlideShowView view, CpuMeter? meter, CpuMeter? other = null)
+    {
+        ((dynamic)view).GotoSlide(AnimatedSlide);
+        Observe(session, ClickPause, meter, other);
+        for (var click = 0; click < 3; click++)
+        {
+            view.Next();
+            Observe(session, ClickPause, meter, other);
+        }
+    }
+
+    private static void Observe(PowerPointSession session, TimeSpan duration, CpuMeter? meter, CpuMeter? other)
+    {
+        var clock = Stopwatch.StartNew();
+        var nextTick = TimeSpan.Zero;
+        while (clock.Elapsed < duration)
+        {
+            if (clock.Elapsed >= nextTick)
+            {
+                session.Tick();
+                nextTick = clock.Elapsed + PowerPointSession.ShowPeriod;
+            }
+
+            MessagePump.PumpFor(CpuSample);
+            meter?.Sample();
+            other?.Sample();
+        }
+    }
+
     private static bool Subscribe(PowerPointInterop.Application application, EventCounter counter, List<SelfTestStep> steps)
     {
         try
         {
-            application.SlideShowNextSlide += counter.OnNextSlide;
+            application.SlideShowNextSlide += counter.OnSlide;
+            application.SlideShowNextClick += counter.OnClick;
+            application.SlideShowOnNext += counter.OnSlide;
+            application.SlideShowOnPrevious += counter.OnSlide;
             return true;
         }
         catch (COMException exception)
@@ -364,17 +480,83 @@ public static class PowerPointSelfTest
         }
     }
 
-    private sealed class EventCounter
+    private static void Unsubscribe(PowerPointInterop.Application application, EventCounter counter)
+    {
+        Safe(() => application.SlideShowNextSlide -= counter.OnSlide);
+        Safe(() => application.SlideShowNextClick -= counter.OnClick);
+        Safe(() => application.SlideShowOnNext -= counter.OnSlide);
+        Safe(() => application.SlideShowOnPrevious -= counter.OnSlide);
+    }
+
+    private sealed record Scenario(PowerPointSession Session, SlideCache Cache, StateStore State, IScreenGrabber Grabber);
+
+    private sealed class EventCounter(Action nudge)
     {
         private int _count;
 
         public int Count => Volatile.Read(ref _count);
 
-        public void OnNextSlide(PowerPointInterop.SlideShowWindow window)
+        public void OnSlide(PowerPointInterop.SlideShowWindow window)
         {
             Interlocked.Increment(ref _count);
             ComScope.Release(window);
+            nudge();
         }
+
+        public void OnClick(PowerPointInterop.SlideShowWindow window, PowerPointInterop.Effect effect)
+        {
+            ComScope.Release(effect);
+            OnSlide(window);
+        }
+    }
+
+    private sealed class CpuMeter : IDisposable
+    {
+        private readonly Process _process;
+        private readonly Stopwatch _clock = Stopwatch.StartNew();
+        private readonly TimeSpan _start;
+        private TimeSpan _lastCpu;
+        private TimeSpan _lastWall;
+
+        public CpuMeter(Process process)
+        {
+            _process = process;
+            _start = process.TotalProcessorTime;
+            _lastCpu = _start;
+        }
+
+        public double Peak { get; private set; }
+
+        public double Mean => Percent(_process.TotalProcessorTime - _start, _clock.Elapsed);
+
+        public static CpuMeter? ForPowerPoint()
+        {
+            var processes = Process.GetProcessesByName("POWERPNT");
+            foreach (var extra in processes.Skip(1))
+            {
+                extra.Dispose();
+            }
+
+            return processes.Length == 0 ? null : new CpuMeter(processes[0]);
+        }
+
+        public void Sample()
+        {
+            var cpu = _process.TotalProcessorTime;
+            var wall = _clock.Elapsed;
+            if (wall > _lastWall)
+            {
+                Peak = Math.Max(Peak, Percent(cpu - _lastCpu, wall - _lastWall));
+            }
+
+            _lastCpu = cpu;
+            _lastWall = wall;
+        }
+
+        public void Dispose() => _process.Dispose();
+
+        private static double Percent(TimeSpan cpu, TimeSpan wall) =>
+            wall <= TimeSpan.Zero ? 0 : cpu.TotalMilliseconds / (wall.TotalMilliseconds * Environment.ProcessorCount) * 100;
     }
 }
 

@@ -48,6 +48,7 @@ atril://pair?v=1&id=h_3c9e1f0a7b2d4e68&name=Notebook%20Iglesia&code=482913&port=
 | `GET /v1/state` | sí | `200 StateSnapshot` |
 | `GET /v1/events` | sí | `200 text/event-stream` |
 | `GET /v1/presentations/{presentationId}/slides/{index}.png` | sí | `200 image/png` con `ETag` · `304` · `404 not-found` si todavía no se generó |
+| `GET /v1/live/{captureId}.jpg` | sí | `200 image/jpeg` con `ETag` y `Cache-Control: private, max-age=31536000, immutable` · `304` · `404 not-found` si ya no está (el host guarda las últimas 10) |
 | `DELETE /v1/devices/self` | sí | `204` (el dispositivo se desvincula a sí mismo) |
 
 Un cuerpo que no es `application/json` o no cumple el schema recibe `400 bad-request`. Cualquier pedido desde una IP no privada recibe `403 forbidden-network`. Un cliente con un `protocol` mayor que el del host recibe `426 incompatible-protocol` en `/v1/pair` y `/v1/events` si manda `X-Atril-Protocol`.
@@ -92,6 +93,7 @@ Campos (ver `state.schema.json`):
 | `show.status` | `running`, `paused`, `black` (pantalla en negro), `white` (pantalla en blanco), `ended` (llegó al final) |
 | `show.position` / `show.total` | Posición dentro del show (1 en adelante) y cantidad de diapositivas del show sin contar las ocultas. `position` es `null` si la actual está oculta |
 | `show.current.clicks` | `{done, total}` de animaciones de la diapositiva actual, o `null` si la versión de PowerPoint no lo informa |
+| `show.current.screen` | Captura de lo que muestra el proyector, solo con lo que ya apareció: `/v1/live/{captureId}.jpg`, con un id nuevo por captura. `null` en negro, blanco, fin del show o si la captura falló. Llega junto con el cambio de diapositiva o de clic que la provocó (o a los 300 ms sin captura) y después, una vez, con la imagen quieta |
 | `show.next` | La diapositiva que viene, o `null` si es la última. Con `loop: true`, después de la última viene la primera |
 | `image` | Ruta relativa al host, o `null` mientras se genera. Cuando esté lista llega un snapshot nuevo con la ruta |
 
@@ -100,4 +102,5 @@ Ejemplos de cada estado en `protocol/v1/fixtures/state-*.json`.
 ## Compatibilidad
 
 - `protocol` es entero y solo cambia con cambios incompatibles. Campos nuevos opcionales no suben la versión; el cliente ignora campos desconocidos (los schemas son estrictos para el host, no para el cliente).
+- `show.current.screen` (v0.1.1) es opcional para el cliente: con un host anterior falta y vale `null`; una app anterior lo ignora. El host nuevo siempre lo manda.
 - `GET /v1/hello` informa `protocol` y `minProtocol` para que el cliente muestre "Actualizá Atril en la notebook" o "Actualizá la app" según corresponda.
