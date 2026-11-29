@@ -34,6 +34,14 @@ function Invoke-Checked([string]$Description, [scriptblock]$Command) {
     if ($LASTEXITCODE -ne 0) { throw "$Description falló (código $LASTEXITCODE)." }
 }
 
+if (-not $SkipPublish) {
+    if (git -C $root status --porcelain) { throw 'Hay cambios sin commitear: el release sale de un árbol limpio.' }
+    Invoke-Checked 'git fetch' { git -C $root fetch --quiet origin main --tags }
+    if ((git -C $root rev-parse HEAD) -ne (git -C $root rev-parse origin/main)) {
+        throw 'El release sale de main actualizado: HEAD tiene que ser igual a origin/main.'
+    }
+}
+
 if (-not (Test-Path $keystore)) {
     if (-not $CreateKeystore) {
         throw "No existe la keystore $keystore. Corré el script una sola vez con -CreateKeystore y guardá el backup."
@@ -111,11 +119,19 @@ Falta probar en la iglesia con PowerPoint real: la checklist C de ``docs/testing
         git -C $root rev-parse -q --verify "refs/tags/$tag" | Out-Null
         if ($LASTEXITCODE -ne 0) {
             Invoke-Checked 'git tag' { git -C $root tag -a $tag -m "Atril $Version" }
+        }
+        if (-not (git -C $root ls-remote --tags origin "refs/tags/$tag")) {
             Invoke-Checked 'git push del tag' { git -C $root push origin $tag }
         }
-        $assets = $files | ForEach-Object { $_.FullName }
-        Invoke-Checked 'gh release create' {
-            gh release create $tag @assets $sumsFile --title "Atril $Version" --notes-file $notes --prerelease --verify-tag
+        $assets = @($files | ForEach-Object { $_.FullName }) + $sumsFile
+        gh release view $tag *> $null
+        if ($LASTEXITCODE -eq 0) {
+            Invoke-Checked 'gh release upload' { gh release upload $tag @assets --clobber }
+        }
+        else {
+            Invoke-Checked 'gh release create' {
+                gh release create $tag @assets --title "Atril $Version" --notes-file $notes --prerelease --verify-tag
+            }
         }
     }
 
