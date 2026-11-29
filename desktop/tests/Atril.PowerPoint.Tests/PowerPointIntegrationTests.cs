@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.ExceptionServices;
+using Atril.Core.Live;
 using Atril.Core.Protocol;
 using Atril.Core.State;
 using Atril.PowerPoint.Adapter;
@@ -209,13 +210,16 @@ public sealed class PowerPointIntegrationTests
     {
         private readonly ComScope _scope = new();
         private readonly StateStore _state = new(new HostInfo("h_0000000000000000", "Tests", "0.0.0"), TimeProvider.System);
+        private readonly ScreenFeed _feed;
         private PowerPointInterop.Application? _application;
 
         public Context(bool build)
         {
             WorkDirectory = Directory.CreateTempSubdirectory("atril-integration-").FullName;
             Cache = new SlideCache(Path.Combine(WorkDirectory, "slides"));
-            Session = new PowerPointSession(_state, TimeProvider.System, Cache, 1600, NullLogger.Instance);
+            _feed = new ScreenFeed(_state, new LiveCaptures(), new NoScreen(), TimeProvider.System);
+            _feed.Start();
+            Session = new PowerPointSession(_feed, TimeProvider.System, Cache, 1600, NullLogger.Instance);
             var type = Type.GetTypeFromProgID(ActiveObject.PowerPointProgId, throwOnError: true)!;
             _application = (PowerPointInterop.Application)Activator.CreateInstance(type)!;
             ((dynamic)_application).Visible = -1;
@@ -318,5 +322,12 @@ public sealed class PowerPointIntegrationTests
                 }
             }
         }
+    }
+
+    private sealed class NoScreen : IScreenGrabber
+    {
+        public string ContentType => LiveCaptures.Jpeg;
+
+        public IScreenFrame? Grab(ScreenTarget target) => null;
     }
 }

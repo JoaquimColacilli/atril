@@ -1,3 +1,4 @@
+using Atril.Core.Live;
 using Atril.Core.Presentation;
 using Atril.Core.State;
 using Atril.PowerPoint.Adapter;
@@ -10,21 +11,34 @@ public sealed record PowerPointOptions(string CacheDirectory, int ExportWidth);
 public sealed class PowerPointPresentationSource : IPresentationSource, IDisposable
 {
     private const int KeptPresentations = 10;
+    private static readonly TimeSpan EventSettle = TimeSpan.FromMilliseconds(40);
 
     private readonly SlideCache _cache;
+    private readonly ScreenFeed _feed;
+    private readonly PowerPointEvents _events;
     private readonly PowerPointSession _session;
     private readonly StaActor _actor;
     private int _started;
 
-    public PowerPointPresentationSource(StateStore state, TimeProvider time, PowerPointOptions options, ILogger<PowerPointPresentationSource> logger)
+    public PowerPointPresentationSource(
+        StateStore state,
+        TimeProvider time,
+        PowerPointOptions options,
+        LiveCaptures captures,
+        IScreenGrabber grabber,
+        ILogger<PowerPointPresentationSource> logger)
     {
         ArgumentNullException.ThrowIfNull(options);
         _cache = new SlideCache(options.CacheDirectory);
-        _session = new PowerPointSession(state, time, _cache, options.ExportWidth, logger);
+        _feed = new ScreenFeed(state, captures, grabber, time);
+        _events = new PowerPointEvents(Nudge, logger);
+        _session = new PowerPointSession(_feed, time, _cache, options.ExportWidth, logger, Follow);
         _actor = new StaActor("Atril PowerPoint", _session.Tick, _session.Dispose, logger);
     }
 
     public PowerPointDiagnostics Diagnostics => _session.Diagnostics;
+
+    public int EventsReceived => _events.Received;
 
     public static bool IsInstalled => Com.ActiveObject.IsRegistered(Com.ActiveObject.PowerPointProgId);
 
@@ -36,6 +50,8 @@ public sealed class PowerPointPresentationSource : IPresentationSource, IDisposa
         }
 
         _cache.CleanUp(KeptPresentations);
+        _feed.Start();
+        _events.Start();
         _actor.Start();
     }
 
@@ -46,5 +62,28 @@ public sealed class PowerPointPresentationSource : IPresentationSource, IDisposa
 
     public void Regenerate() => _actor.Post(_session.Regenerate);
 
-    public void Dispose() => _actor.Dispose();
+    public void Dispose()
+    {
+        _actor.Dispose();
+        _events.Dispose();
+        _feed.Dispose();
+    }
+
+    private void Nudge()
+    {
+        _actor.Post(_session.Nudge);
+        _actor.Soon(EventSettle);
+    }
+
+    private void Follow(bool attached)
+    {
+        if (attached)
+        {
+            _events.Attach();
+        }
+        else
+        {
+            _events.Detach();
+        }
+    }
 }

@@ -76,7 +76,7 @@ internal sealed class AtrilHost : IAsyncDisposable
         var live = new LiveCaptures();
         IPresentationSource presentations = options.Demo
             ? new DemoPresentationSource(state, time, live)
-            : new PowerPointPresentationSource(state, time, new PowerPointOptions(AppPaths.Slides, settings.ExportWidth), loggers.CreateLogger<PowerPointPresentationSource>());
+            : new PowerPointPresentationSource(state, time, new PowerPointOptions(AppPaths.Slides, settings.ExportWidth), live, new ScreenGrabber(loggers.CreateLogger<ScreenGrabber>()), loggers.CreateLogger<PowerPointPresentationSource>());
         var connections = new ConnectionTracker(devices);
         var server = AtrilServer.Create(
             new AtrilServerServices(state, devices, pairing, presentations, connections, time, live),

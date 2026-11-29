@@ -1,3 +1,4 @@
+using Atril.App.Platform;
 using Atril.Core.Storage;
 using Atril.PowerPoint.SelfTest;
 using Microsoft.Extensions.Logging;
@@ -9,7 +10,7 @@ internal static class SelfTestMode
     public static int Run(Serilog.ILogger serilog)
     {
         using var loggers = AppLogging.Factory(serilog);
-        var report = PowerPointSelfTest.Run(new SelfTestOptions(SingleInstance.IsRunning()), new DialogUser(), loggers.CreateLogger("Atril.SelfTest"));
+        var report = PowerPointSelfTest.Run(new SelfTestOptions(SingleInstance.IsRunning()), new DialogUser(), new ScreenGrabber(loggers.CreateLogger<ScreenGrabber>()), loggers.CreateLogger("Atril.SelfTest"));
         var path = AppPaths.Timestamped("selftest");
         Directory.CreateDirectory(AppPaths.Logs);
         File.WriteAllText(path, report.ToText(HostVersion.Of(typeof(SelfTestMode).Assembly)));
