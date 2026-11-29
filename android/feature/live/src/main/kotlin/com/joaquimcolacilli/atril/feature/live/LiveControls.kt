@@ -157,11 +157,25 @@ private fun ControlsBar(
         ControlButton(stringResource(R.string.control_smaller), selected = null, onClick = {
             actions.onNotesSize(metrics, -1)
             onUse()
-        }) { tint -> Text("A", fontSize = 16.sp, color = tint, style = MaterialTheme.typography.titleSmall) }
+        }) { tint ->
+            Text(
+                stringResource(R.string.control_letter),
+                fontSize = 16.sp,
+                color = tint,
+                style = MaterialTheme.typography.titleSmall,
+            )
+        }
         ControlButton(stringResource(R.string.control_larger), selected = null, onClick = {
             actions.onNotesSize(metrics, 1)
             onUse()
-        }) { tint -> Text("A", fontSize = 26.sp, color = tint, style = MaterialTheme.typography.titleSmall) }
+        }) { tint ->
+            Text(
+                stringResource(R.string.control_letter),
+                fontSize = 26.sp,
+                color = tint,
+                style = MaterialTheme.typography.titleSmall,
+            )
+        }
         ControlButton(stringResource(R.string.control_next), selected = settings.showNext, onClick = {
             actions.onToggleNext()
             onUse()

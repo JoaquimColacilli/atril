@@ -255,6 +255,12 @@ private fun Slides(
     val slide = state.slide
     val notes = notesSize(metrics, settings.notesSizeSp)
     val connection = state.bar.connection
+    val upcoming = slide.next
+    if (upcoming is NextContent.Slide &&
+        upcoming.image != null
+    ) {
+        LocalSlideImages.current.prefetch(state.source, upcoming.image)
+    }
     Column(Modifier.fillMaxSize().windowInsetsPadding(liveInsets())) {
         TopBarRow(state.bar, metrics, actions.onReconnect)
         if (wide) {
@@ -535,14 +541,14 @@ private fun SlideImage(
         return
     }
     var attempt by remember(path) { mutableIntStateOf(0) }
-    var failed by remember(path, attempt) { mutableStateOf(false) }
+    var failed by remember(path) { mutableStateOf(false) }
     Box(modifier) {
         if (failed) placeholder()
         key(attempt) {
-            LocalSlideImages.current.image(source, path, Modifier.fillMaxSize()) { failed = true }
+            LocalSlideImages.current.image(source, path, Modifier.fillMaxSize(), { failed = true }, { failed = false })
         }
     }
-    LaunchedEffect(failed) {
+    LaunchedEffect(failed, attempt) {
         if (failed) {
             delay(IMAGE_RETRY_MILLIS)
             attempt++
@@ -657,11 +663,6 @@ private fun SidePanel(
                     style = metrics.chip,
                     color = AtrilTheme.colors.textPrimary,
                 )
-                if (next is NextContent.Slide &&
-                    next.image != null
-                ) {
-                    LocalSlideImages.current.prefetch(source, next.image)
-                }
             } else {
                 SectionLabel(R.string.live_label_next, metrics)
                 Spacer(Modifier.height(8.dp))
@@ -715,7 +716,6 @@ private fun NextSlide(
                     }
                 }
             }
-            if (next.image != null) LocalSlideImages.current.prefetch(source, next.image)
         }
     }
 }

@@ -17,13 +17,19 @@ import coil3.request.ImageRequest
 
 @Immutable
 class SlideImages(
-    val image: @Composable (source: SlideSource, path: String, modifier: Modifier, onFailure: () -> Unit) -> Unit,
+    val image: @Composable (
+        source: SlideSource,
+        path: String,
+        modifier: Modifier,
+        onFailure: () -> Unit,
+        onSuccess: () -> Unit,
+    ) -> Unit,
     val prefetch: @Composable (source: SlideSource, path: String) -> Unit,
 )
 
 val CoilSlideImages =
     SlideImages(
-        image = { source, path, modifier, onFailure ->
+        image = { source, path, modifier, onFailure, onSuccess ->
             val context = LocalPlatformContext.current
             val request = remember(source, path) { slideRequest(context, source, path) }
             AsyncImage(
@@ -32,6 +38,7 @@ val CoilSlideImages =
                 modifier = modifier,
                 contentScale = ContentScale.Fit,
                 onError = { onFailure() },
+                onSuccess = { onSuccess() },
             )
         },
         prefetch = { source, path ->

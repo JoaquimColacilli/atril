@@ -150,7 +150,7 @@ class LiveScreenshotTest {
 
         val DemoImages =
             SlideImages(
-                image = { _, path, modifier, _ ->
+                image = { _, path, modifier, _, _ ->
                     val bitmap = remember(path) { DemoSlides.bitmap(path).asImageBitmap() }
                     Image(bitmap, contentDescription = null, modifier = modifier, contentScale = ContentScale.Fit)
                 },

@@ -36,6 +36,7 @@
     <string name="live_elapsed">Tiempo de la presentación: %1$s</string>
     <string name="live_back_again">Tocá Atrás otra vez para salir</string>
     <string name="live_show_controls">Mostrar los controles</string>
+    <string name="control_letter" translatable="false">A</string>
     <string name="control_smaller">Letra −</string>
     <string name="control_larger">Letra +</string>
     <string name="control_next">Siguiente</string>
