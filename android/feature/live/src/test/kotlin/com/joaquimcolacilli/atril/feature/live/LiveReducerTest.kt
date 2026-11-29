@@ -52,6 +52,7 @@ class LiveReducerTest {
                 hidden = false,
                 powerPointBusy = false,
                 ended = null,
+                live = LiveView.Capture("/v1/live/c_5b1e9a3f0c7d2e48.jpg"),
             ),
             state.slide,
         )
@@ -59,6 +60,30 @@ class LiveReducerTest {
             TopBar("Notebook Iglesia", Connection.Live, startedAtHostMillis = 1_795_975_800_000, clockOffsetMillis = 0),
             state.bar,
         )
+    }
+
+    @Test
+    fun withoutACaptureTheLiveViewIsUnavailable() {
+        val slide = slides(live(state("state-running-no-capture.json"))).slide
+
+        assertEquals(LiveView.Unavailable, slide.live)
+        assertEquals("/v1/presentations/p_8f2a6c1d9e4b7a30/slides/6.png", slide.image)
+    }
+
+    @Test
+    fun blackAndWhiteShowOnTheLiveViewWhileTheFullSlideStays() {
+        val black = slides(live(state("state-black.json"))).slide
+        val white = slides(live(withStatus(state("state-running.json"), ShowStatus.WHITE))).slide
+
+        assertEquals(LiveView.Black, black.live)
+        assertTrue(black.image != null)
+        assertEquals(LiveView.White, white.live)
+        assertEquals("/v1/presentations/p_8f2a6c1d9e4b7a30/slides/6.png", white.image)
+    }
+
+    @Test
+    fun anEndedShowHasNoLiveView() {
+        assertEquals(LiveView.Unavailable, slides(live(state("state-ended.json"))).slide.live)
     }
 
     @Test

@@ -185,6 +185,13 @@ class LiveReducer {
                     hidden = current.hidden,
                     powerPointBusy = busy,
                     ended = ended,
+                    live =
+                        when {
+                            ended != null -> LiveView.Unavailable
+                            show.status == ShowStatus.BLACK -> LiveView.Black
+                            show.status == ShowStatus.WHITE -> LiveView.White
+                            else -> current.screen?.let(LiveView::Capture) ?: LiveView.Unavailable
+                        },
                 ),
             source = source,
         )

@@ -87,7 +87,21 @@ data class SlideContent(
     val hidden: Boolean,
     val powerPointBusy: Boolean,
     val ended: EndReason?,
+    val live: LiveView,
 )
+
+@Immutable
+sealed interface LiveView {
+    data class Capture(
+        val path: String,
+    ) : LiveView
+
+    data object Unavailable : LiveView
+
+    data object Black : LiveView
+
+    data object White : LiveView
+}
 
 @Immutable
 sealed interface NextContent {
