@@ -29,7 +29,8 @@
       "clicks": {
         "done": 3,
         "total": 3
-      }
+      },
+      "screen": null
     },
     "next": {
       "index": 8,
