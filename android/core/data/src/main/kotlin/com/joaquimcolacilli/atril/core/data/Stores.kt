@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.joaquimcolacilli.atril.core.model.AtrilJson
 import com.joaquimcolacilli.atril.core.model.DeviceInfo
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.util.UUID
@@ -20,7 +21,7 @@ class DataStoreHostStore(
     private val dataStore: DataStore<Preferences>,
 ) : HostStore {
     override val host: Flow<PairedHost?> =
-        dataStore.data.map { preferences ->
+        dataStore.data.distinctMap { preferences ->
             preferences[HOST]?.let {
                 runCatching {
                     AtrilJson.decodeFromString(
@@ -54,7 +55,7 @@ class SettingsStore(
     private val dataStore: DataStore<Preferences>,
 ) {
     val settings: Flow<LiveSettings> =
-        dataStore.data.map { preferences ->
+        dataStore.data.distinctMap { preferences ->
             LiveSettings(preferences[NOTES_SIZE], preferences[SHOW_NEXT] ?: true, preferences[SHOW_NOTES] ?: true)
         }
 
@@ -76,6 +77,9 @@ class SettingsStore(
         val SHOW_NOTES = booleanPreferencesKey("show_notes")
     }
 }
+
+private fun <T> Flow<Preferences>.distinctMap(transform: (Preferences) -> T): Flow<T> =
+    map(transform).distinctUntilChanged()
 
 class DeviceIdentity(
     private val context: Context,

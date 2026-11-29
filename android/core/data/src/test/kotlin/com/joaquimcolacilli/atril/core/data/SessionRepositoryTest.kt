@@ -13,6 +13,7 @@ import com.joaquimcolacilli.atril.core.network.StreamFailure
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.TestScope
@@ -87,6 +88,11 @@ class SessionRepositoryTest {
                     fixture.store.host.value!!
                         .revoked,
                 )
+                assertEquals(
+                    "",
+                    fixture.store.host.value!!
+                        .token,
+                )
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -138,6 +144,77 @@ class SessionRepositoryTest {
         }
 
     @Test
+    fun anEqualHostEmittedAgainDoesNotReconnect() =
+        runTest {
+            val store = ReplayingHostStore(PAIRED)
+            val fixture = Fixture(this, hosts = store)
+
+            fixture.repository.state.test {
+                awaitState()
+                val first = fixture.gateway.connections.receive()
+                first.send(StreamEvent.State(snapshot(revision = 1)))
+                awaitState()
+                store.emit(PAIRED.copy())
+                testScheduler.advanceTimeBy(5_000)
+                assertTrue(
+                    fixture.gateway.connections
+                        .tryReceive()
+                        .isFailure,
+                )
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun aHostThatNeedsANewerAppAsksToUpdateTheApp() =
+        runTest {
+            val fixture = Fixture(this, minProtocol = 2)
+
+            fixture.repository.state.test {
+                assertTrue(awaitState() is SessionState.Connecting)
+                assertEquals(SessionState.Incompatible(PAIRED, hostIsOlder = false), awaitState())
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun failedRetriesKeepTheTimeTheConnectionWasLost() =
+        runTest {
+            val fixture = Fixture(this)
+
+            fixture.repository.state.test {
+                awaitState()
+                val first = fixture.gateway.connections.receive()
+                first.send(StreamEvent.State(snapshot(revision = 1)))
+                awaitState()
+                testScheduler.advanceTimeBy(10_000)
+                first.close(StreamFailure(null, null, IOException("lost")))
+                assertTrue(awaitItem() is SessionState.Reconnecting)
+                val second = fixture.gateway.connections.receive()
+                second.close(StreamFailure(503, null, null))
+                testScheduler.advanceTimeBy(1_100)
+                fixture.gateway.connections.receive()
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun anUnreadableStateAsksToUpdateTheApp() =
+        runTest {
+            val fixture = Fixture(this)
+
+            fixture.repository.state.test {
+                awaitState()
+                fixture.gateway.connections
+                    .receive()
+                    .close(StreamFailure(null, StreamFailure.UNREADABLE_STATE, null))
+                assertEquals(SessionState.Incompatible(PAIRED, hostIsOlder = false), awaitState())
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun hostClockUsesTheMedianAndSkipsTheFirstStateOfEachConnection() {
         val clock = HostClock()
 
@@ -165,13 +242,15 @@ class SessionRepositoryTest {
         scope: TestScope,
         host: PairedHost? = PAIRED,
         helloId: String = PAIRED.id,
+        minProtocol: Int = 1,
+        hosts: HostStore? = null,
     ) {
         val store = FakeHostStore(host)
         val network = MutableStateFlow<String?>("wifi-1")
-        val gateway = FakeGateway(helloId)
+        val gateway = FakeGateway(helloId, minProtocol)
         val repository =
             SessionRepository(
-                hosts = store,
+                hosts = hosts ?: store,
                 networks = network,
                 gateways = { key -> gateway.also { it.lastNetwork = key as String? } },
                 monotonicMillis = { scope.testScheduler.currentTime },
@@ -194,14 +273,36 @@ class SessionRepositoryTest {
         }
     }
 
+    private class ReplayingHostStore(
+        initial: PairedHost,
+    ) : HostStore {
+        private val flow = MutableSharedFlow<PairedHost?>(replay = 1).also { it.tryEmit(initial) }
+        override val host: Flow<PairedHost?> = flow
+
+        fun emit(host: PairedHost) {
+            flow.tryEmit(host)
+        }
+
+        override suspend fun save(host: PairedHost) {
+            flow.emit(host)
+        }
+
+        override suspend fun clear() {
+            flow.emit(null)
+        }
+    }
+
     private class FakeGateway(
         private val helloId: String,
+        private val minProtocol: Int,
     ) : HostGateway {
         val connections = Channel<Channel<StreamEvent>>(Channel.UNLIMITED)
         var lastNetwork: String? = null
 
         override suspend fun hello(endpoint: Endpoint) =
-            ApiResult.Success(HelloResponse(1, 1, HostInfo(helloId, "Notebook", "0.1.0"), PairingInfo("code")))
+            ApiResult.Success(
+                HelloResponse(1, minProtocol, HostInfo(helloId, "Notebook", "0.1.0"), PairingInfo("code")),
+            )
 
         override fun events(
             endpoint: Endpoint,

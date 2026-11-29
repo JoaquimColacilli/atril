@@ -1,5 +1,6 @@
 package com.joaquimcolacilli.atril.core.data
 
+import com.joaquimcolacilli.atril.core.model.PROTOCOL_VERSION
 import com.joaquimcolacilli.atril.core.model.StateSnapshot
 import com.joaquimcolacilli.atril.core.network.ApiResult
 import com.joaquimcolacilli.atril.core.network.Backoff
@@ -36,6 +37,7 @@ class SessionRepository(
 
     val state: StateFlow<SessionState> =
         hosts.host
+            .distinctUntilChanged()
             .flatMapLatest { host ->
                 when {
                     host == null -> {
@@ -84,24 +86,29 @@ class SessionRepository(
                         return@channelFlow
                     }
 
+                    is Resolution.Incompatible -> {
+                        send(SessionState.Incompatible(host, hostIsOlder = resolution.hostIsOlder))
+                        return@channelFlow
+                    }
+
                     Resolution.Unreachable -> {
                         delay(backoff.next())
                     }
 
                     is Resolution.Found -> {
-                        when (stream(host, gateway, resolution.endpoint, backoff, this)) {
+                        when (val outcome = stream(host, gateway, resolution.endpoint, backoff, this)) {
                             Outcome.Unauthorized -> {
-                                hosts.save(host.copy(revoked = true))
+                                hosts.save(host.copy(revoked = true, token = ""))
                                 return@channelFlow
                             }
 
-                            Outcome.Incompatible -> {
-                                send(SessionState.Incompatible(host, hostIsOlder = true))
+                            Outcome.HostOutdated, Outcome.AppOutdated -> {
+                                send(SessionState.Incompatible(host, hostIsOlder = outcome == Outcome.HostOutdated))
                                 return@channelFlow
                             }
 
-                            Outcome.Lost -> {
-                                disconnectedSince = monotonicMillis()
+                            Outcome.Lost, Outcome.Dropped -> {
+                                if (outcome == Outcome.Dropped) disconnectedSince = monotonicMillis()
                                 delay(backoff.next())
                             }
                         }
@@ -119,7 +126,14 @@ class SessionRepository(
             val endpoint = Endpoint(ip, host.port)
             val hello = withTimeoutOrNull(HELLO_TIMEOUT_MILLIS) { gateway.hello(endpoint) }
             if (hello is ApiResult.Success) {
-                if (hello.value.host.id == host.id) return Resolution.Found(endpoint)
+                val answer = hello.value
+                if (answer.host.id == host.id) {
+                    return when {
+                        answer.minProtocol > PROTOCOL_VERSION -> Resolution.Incompatible(hostIsOlder = false)
+                        answer.protocol < PROTOCOL_VERSION -> Resolution.Incompatible(hostIsOlder = true)
+                        else -> Resolution.Found(endpoint)
+                    }
+                }
                 reinstalled = true
             }
         }
@@ -134,6 +148,7 @@ class SessionRepository(
         out: ProducerScope<SessionState>,
     ): Outcome {
         var first = true
+        var delivered = false
         var lastRevision = Long.MIN_VALUE
         var current: StateSnapshot? = null
         return try {
@@ -156,6 +171,7 @@ class SessionRepository(
                         if (first || snapshot.revision > lastRevision) {
                             hostMillis(snapshot)?.let { clock.record(it, wallMillis(), first) }
                             first = false
+                            delivered = true
                             lastRevision = snapshot.revision
                             current = snapshot
                             lastSnapshot.set(snapshot)
@@ -164,11 +180,13 @@ class SessionRepository(
                     }
                 }
             }
-            Outcome.Lost
+            if (delivered) Outcome.Dropped else Outcome.Lost
         } catch (failure: StreamFailure) {
-            when (failure.status) {
-                UNAUTHORIZED -> Outcome.Unauthorized
-                UPGRADE_REQUIRED -> Outcome.Incompatible
+            when {
+                failure.status == UNAUTHORIZED -> Outcome.Unauthorized
+                failure.status == UPGRADE_REQUIRED -> Outcome.HostOutdated
+                failure.problemType == StreamFailure.UNREADABLE_STATE -> Outcome.AppOutdated
+                delivered -> Outcome.Dropped
                 else -> Outcome.Lost
             }
         }
@@ -187,12 +205,18 @@ class SessionRepository(
         data object Unreachable : Resolution
 
         data object Reinstalled : Resolution
+
+        data class Incompatible(
+            val hostIsOlder: Boolean,
+        ) : Resolution
     }
 
     private enum class Outcome {
         Lost,
+        Dropped,
         Unauthorized,
-        Incompatible,
+        HostOutdated,
+        AppOutdated,
     }
 
     private companion object {

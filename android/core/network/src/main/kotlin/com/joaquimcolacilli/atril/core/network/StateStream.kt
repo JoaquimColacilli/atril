@@ -26,7 +26,11 @@ class StreamFailure(
     val status: Int?,
     val problemType: String?,
     cause: Throwable?,
-) : Exception("Event stream ended (status $status, type $problemType)", cause)
+) : Exception("Event stream ended (status $status, type $problemType)", cause) {
+    companion object {
+        const val UNREADABLE_STATE = "urn:atril:client:unreadable-state"
+    }
+}
 
 class StateStream(
     private val client: OkHttpClient,
@@ -62,6 +66,10 @@ class StateStream(
                             "state" -> {
                                 runCatching { AtrilJson.decodeFromString(StateSnapshot.serializer(), data) }
                                     .onSuccess { trySend(StreamEvent.State(it)) }
+                                    .onFailure { error ->
+                                        eventSource.cancel()
+                                        close(StreamFailure(null, StreamFailure.UNREADABLE_STATE, error))
+                                    }
                             }
 
                             "ping" -> {
