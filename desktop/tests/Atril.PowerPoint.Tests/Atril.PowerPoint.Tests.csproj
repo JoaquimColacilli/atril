@@ -3,7 +3,18 @@
     <TargetFramework>net10.0-windows</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.Office.Interop.PowerPoint" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Atril.Core\Atril.Core.csproj" />
     <ProjectReference Include="..\..\src\Atril.PowerPoint\Atril.PowerPoint.csproj" />
   </ItemGroup>
+  <Target Name="EmbedPowerPointInteropTypes" AfterTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <ReferencePath Condition="'%(FileName)' == 'Microsoft.Office.Interop.PowerPoint'">
+        <EmbedInteropTypes>true</EmbedInteropTypes>
+        <Private>false</Private>
+      </ReferencePath>
+    </ItemGroup>
+  </Target>
 </Project>
