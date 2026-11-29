@@ -32,6 +32,7 @@ internal sealed class ConnectWindow : Form
     private readonly Label _problemText;
     private readonly Button _fixButton;
     private readonly Label _network;
+    private readonly Label _discovery;
     private readonly Label _powerPoint;
     private readonly ProgressStrip _progress;
     private readonly Label _images;
@@ -112,6 +113,8 @@ internal sealed class ConnectWindow : Form
 
         _network = Label(string.Empty, Font, Secondary, new Padding(0, 0, 0, 12));
         root.Controls.Add(_network);
+        _discovery = Label(Copy.ConnectDiscoveryUnavailable, Fonts.Ui(9.5f), WarningColor, new Padding(0, 0, 0, 12));
+        root.Controls.Add(_discovery);
         root.Controls.Add(Separator());
         _powerPoint = Label(string.Empty, Font, Ink, new Padding(0, 12, 0, 8));
         root.Controls.Add(_powerPoint);
@@ -205,6 +208,7 @@ internal sealed class ConnectWindow : Form
             _missing.Text = Copy.ConnectMissingImages(status.MissingImages);
         }
 
+        _discovery.Visible = !_host.Discovery.Available;
         _devices.Text = Copy.ConnectDevices(status.Devices);
         UpdatePairing();
     }

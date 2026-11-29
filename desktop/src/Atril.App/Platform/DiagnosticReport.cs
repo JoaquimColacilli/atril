@@ -17,7 +17,7 @@ internal static class DiagnosticReport
 {
     private static readonly TimeSpan HealthTimeout = TimeSpan.FromSeconds(2);
 
-    public static async Task<string> BuildAsync(HostSettings settings, StateSnapshot? snapshot, PowerPointDiagnostics? powerPoint, bool listening)
+    public static async Task<string> BuildAsync(HostSettings settings, StateSnapshot? snapshot, PowerPointDiagnostics? powerPoint, bool listening, bool? discovery)
     {
         ArgumentNullException.ThrowIfNull(settings);
         var text = new StringBuilder();
@@ -63,6 +63,7 @@ internal static class DiagnosticReport
         text.AppendLine(culture, $"Firewall rule '{Firewall.RuleName}': {(Firewall.RuleExists() ? "present" : "missing")}");
         text.AppendLine(culture, $"Port {settings.Port}: {(listening ? "Atril is listening" : PortState(settings.Port))}");
         text.AppendLine(culture, $"Autostart: {AutoStart.IsEnabled()}");
+        text.AppendLine(culture, $"DNS-SD _atril._tcp: {discovery switch { true => "registered", false => "unavailable", null => "not checked from --diagnose" }}");
         text.AppendLine();
 
         using var http = new HttpClient { Timeout = HealthTimeout };

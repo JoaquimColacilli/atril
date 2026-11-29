@@ -55,6 +55,8 @@ internal static class Text
 
     public static string ConnectFixFirewall => Get(nameof(ConnectFixFirewall));
 
+    public static string ConnectDiscoveryUnavailable => Get(nameof(ConnectDiscoveryUnavailable));
+
     public static string FirstRunFirewall => Get(nameof(FirstRunFirewall));
 
     public static string FirstRunPublicNetwork => Get(nameof(FirstRunPublicNetwork));

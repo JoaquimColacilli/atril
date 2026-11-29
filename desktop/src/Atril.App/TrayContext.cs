@@ -153,7 +153,17 @@ internal sealed class TrayContext : ApplicationContext
     }
 
     private void OnNetworkChanged(object? sender, EventArgs e) =>
-        _ = Task.Delay(NetworkSettleDelay).ContinueWith(_ => _ui.Post(_ => CheckProblems(), null), TaskScheduler.Default);
+        _ = Task.Delay(NetworkSettleDelay).ContinueWith(
+            _ =>
+            {
+                if (_listening)
+                {
+                    _host.Advertise();
+                }
+
+                _ui.Post(_ => CheckProblems(), null);
+            },
+            TaskScheduler.Default);
 
     private void CheckProblems(Action<NetworkProblem?>? then = null) =>
         _ = Task.Run(() => HostProblems.Detect(_listening)).ContinueWith(
@@ -225,7 +235,7 @@ internal sealed class TrayContext : ApplicationContext
         var diagnostics = (_host.Presentations as PowerPointPresentationSource)?.Diagnostics;
         _ = Task.Run(async () =>
         {
-            var report = await DiagnosticReport.BuildAsync(_host.Settings, snapshot, diagnostics, _listening).ConfigureAwait(false);
+            var report = await DiagnosticReport.BuildAsync(_host.Settings, snapshot, diagnostics, _listening, _host.Discovery.Available).ConfigureAwait(false);
             var path = AppPaths.Timestamped("diagnose");
             Directory.CreateDirectory(AppPaths.Logs);
             await File.WriteAllTextAsync(path, report).ConfigureAwait(false);

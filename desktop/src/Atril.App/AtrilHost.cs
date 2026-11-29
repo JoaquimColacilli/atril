@@ -1,3 +1,4 @@
+using Atril.App.Platform;
 using Atril.Core.Devices;
 using Atril.Core.Pairing;
 using Atril.Core.Presentation;
@@ -58,6 +59,10 @@ internal sealed class AtrilHost : IAsyncDisposable
 
     public WebApplication Server { get; }
 
+    public DnsSdAdvertiser Discovery { get; } = new();
+
+    public bool Advertise() => Discovery.Register(State.Current.Host.Name, Settings.HostId, Settings.Port);
+
     public static AtrilHost Create(LaunchOptions options, Serilog.ILogger serilog, ILoggerFactory loggers)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -101,6 +106,7 @@ internal sealed class AtrilHost : IAsyncDisposable
         try
         {
             await Server.StartAsync();
+            Advertise();
             return true;
         }
         catch (IOException)
@@ -111,6 +117,7 @@ internal sealed class AtrilHost : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        Discovery.Dispose();
         await Server.StopAsync();
         await Server.DisposeAsync();
         _source.Dispose();

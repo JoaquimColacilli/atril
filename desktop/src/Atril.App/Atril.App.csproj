@@ -11,6 +11,8 @@
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationIcon>atril.ico</ApplicationIcon>
+    <CsWin32PlatformTarget Condition="'$(RuntimeIdentifier)' == 'win-x86'">x86</CsWin32PlatformTarget>
+    <CsWin32PlatformTarget Condition="'$(RuntimeIdentifier)' != 'win-x86'">x64</CsWin32PlatformTarget>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

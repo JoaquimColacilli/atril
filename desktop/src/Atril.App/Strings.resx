@@ -197,4 +197,7 @@ Tocá Aceptar para abrir la configuración de red.</value>
     <value>El diagnóstico quedó en:
 {0}</value>
   </data>
+  <data name="ConnectDiscoveryUnavailable" xml:space="preserve">
+    <value>La búsqueda automática no está disponible en esta notebook: usá el código QR</value>
+  </data>
 </root>
