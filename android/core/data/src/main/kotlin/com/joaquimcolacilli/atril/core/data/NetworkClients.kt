@@ -68,7 +68,7 @@ class NetworkPairingGateway(
         request: PairRequest,
     ): ApiResult<PairResponse> = api.pair(endpoint, request)
 
-    suspend fun unpair(
+    override suspend fun unpair(
         endpoint: Endpoint,
         token: String,
     ): ApiResult<Unit> = api.unpair(endpoint, token)

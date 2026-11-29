@@ -160,6 +160,8 @@ class PairingRepositoryTest {
         private val hangs: Boolean = false,
     ) : PairingGateway {
         val pairs = mutableListOf<Pair<Endpoint, PairRequest>>()
+        val unpairs = mutableListOf<Endpoint>()
+        var unreachableUnpair = emptySet<String>()
 
         override suspend fun hello(endpoint: Endpoint): ApiResult<HelloResponse> {
             if (hangs) awaitCancellation()
@@ -173,7 +175,33 @@ class PairingRepositoryTest {
             pairs += endpoint to request
             return pairResult
         }
+
+        override suspend fun unpair(
+            endpoint: Endpoint,
+            token: String,
+        ): ApiResult<Unit> {
+            unpairs += endpoint
+            return if (endpoint.ip in unreachableUnpair) unreachable() else ApiResult.Success(Unit)
+        }
     }
+
+    @Test
+    fun unpairTriesEachAddressUntilTheNotebookAnswers() =
+        runTest {
+            val gateway = FakePairingGateway(hellos = emptyMap()).apply { unreachableUnpair = setOf("10.0.0.5") }
+            val host =
+                PairedHost(
+                    HOST_ID,
+                    "Notebook Iglesia",
+                    listOf("10.0.0.5", "192.168.0.23", "192.168.0.40"),
+                    47900,
+                    "atk_token",
+                )
+
+            PairingRepository(MemoryHostStore(), { DEVICE }, { gateway }).unpair(host)
+
+            assertEquals(listOf(Endpoint("10.0.0.5", 47900), Endpoint("192.168.0.23", 47900)), gateway.unpairs)
+        }
 
     private class MemoryHostStore : HostStore {
         private val state = MutableStateFlow<PairedHost?>(null)

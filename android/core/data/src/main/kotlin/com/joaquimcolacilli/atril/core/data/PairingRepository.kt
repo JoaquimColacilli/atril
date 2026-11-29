@@ -37,6 +37,11 @@ interface PairingGateway {
         endpoint: Endpoint,
         request: PairRequest,
     ): ApiResult<PairResponse>
+
+    suspend fun unpair(
+        endpoint: Endpoint,
+        token: String,
+    ): ApiResult<Unit>
 }
 
 class PairingRepository(
@@ -65,6 +70,14 @@ class PairingRepository(
             is ApiResult.Success -> pair(api, endpoint, code, listOf(address.ip))
             is ApiResult.Failure -> mapFailure(hello)
             else -> PairingResult.Unreachable
+        }
+    }
+
+    suspend fun unpair(host: PairedHost) {
+        val api = gateway()
+        for (ip in host.addresses) {
+            val result = withTimeoutOrNull(UNPAIR_TIMEOUT_MILLIS) { api.unpair(Endpoint(ip, host.port), host.token) }
+            if (result is ApiResult.Success || result is ApiResult.Failure) return
         }
     }
 
@@ -108,6 +121,7 @@ class PairingRepository(
 
     private companion object {
         const val HELLO_TIMEOUT_MILLIS = 1_500L
+        const val UNPAIR_TIMEOUT_MILLIS = 3_000L
         const val DEFAULT_RETRY_SECONDS = 60
     }
 }
