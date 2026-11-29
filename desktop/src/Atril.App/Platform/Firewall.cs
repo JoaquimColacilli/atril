@@ -8,19 +8,25 @@ internal static class Firewall
 {
     public const string RuleName = "AtrilTablet";
 
-    public static bool RuleExists() => Run("netsh", $"advfirewall firewall show rule name={RuleName}") == 0;
+    private static readonly string Netsh = Path.Combine(Environment.SystemDirectory, "netsh.exe");
+    private static readonly string Shell = Path.Combine(Environment.SystemDirectory, "cmd.exe");
 
-    public static bool CreateRule(int port) => Elevated("netsh", AddArguments(port)) && RuleExists();
+    public static bool RuleExists() => Run(Netsh, $"advfirewall firewall show rule name={RuleName}") == 0;
+
+    public static bool CreateRule(int port) => Elevated(Netsh, AddArguments(port)) && RuleExists();
 
     public static bool RecreateRule(int port) =>
-        Elevated("cmd.exe", $"/c netsh advfirewall firewall delete rule name={RuleName} & netsh {AddArguments(port)}") && RuleExists();
+        Elevated(
+            Shell,
+            $@"/c %SystemRoot%\System32\netsh.exe advfirewall firewall delete rule name={RuleName} & %SystemRoot%\System32\netsh.exe {AddArguments(port)}")
+        && RuleExists();
 
     private static string AddArguments(int port)
     {
         var program = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "Atril.exe");
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"advfirewall firewall add rule name={RuleName} dir=in action=allow program=\"{program}\" protocol=TCP localport={port} profile=private");
+            $"advfirewall firewall add rule name={RuleName} dir=in action=allow program=\"{program}\" protocol=TCP localport={port} remoteip=localsubnet profile=private");
     }
 
     private static int Run(string file, string arguments)

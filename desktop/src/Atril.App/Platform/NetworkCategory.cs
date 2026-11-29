@@ -35,7 +35,8 @@ internal static class NetworkCategory
     private static Dictionary<int, NetworkProfile> Profiles()
     {
         var profiles = new Dictionary<int, NetworkProfile>();
-        var info = new ProcessStartInfo("powershell.exe", Script)
+        var powerShell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        var info = new ProcessStartInfo(powerShell, Script)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
