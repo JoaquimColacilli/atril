@@ -9,30 +9,57 @@
 ## Principios
 
 1. **Se entiende de un vistazo.** Lo más grande es la diapositiva actual; después, qué número es y qué viene.
-2. **Cero interacción durante el culto.** Nada cambia por un toque accidental. Los controles aparecen solo si se tocan a propósito y se ocultan solos.
-3. **Nunca en blanco.** Si se corta la conexión, queda la última diapositiva atenuada con un aviso claro. Nunca un spinner a pantalla completa.
+2. **Cero interacción durante el culto.** Nada cambia por un toque o un roce. Los controles aparecen solo con una pulsación larga y se ocultan solos.
+3. **Nunca en blanco.** Si se corta la conexión o termina la presentación, quedan la última diapositiva y sus notas con un aviso claro. Nunca un spinner a pantalla completa.
 4. **Calmo y oscuro.** Fondo casi negro para no encandilar ni llamar la atención desde los bancos. Movimiento mínimo.
 5. **Legible para baja visión.** Atkinson Hyperlegible Next en toda la app, contraste AAA en notas y números, tamaño de notas ajustable.
+6. **La proyección manda.** Mientras hay una presentación en curso, Atril nunca le quita el foco a PowerPoint: el clicker es un teclado y sus teclas van a la ventana activa.
 
 ## Mapa de pantallas (Android)
 
 ```mermaid
 flowchart LR
     start{¿Hay notebook vinculada?} -->|no| welcome[Bienvenida]
-    start -->|sí| live[En vivo]
-    welcome --> find[Buscar la notebook]
+    start -->|sí| connecting[Conectando]
+    connecting --> live[En vivo]
+    connecting -->|15 s sin respuesta| notfound[No encuentro la notebook]
     welcome --> qr[Escanear código QR]
+    welcome --> address[Ingresar la dirección]
+    welcome --> find[Buscar la notebook]
     find --> code[Ingresar el código]
-    qr --> pairing[Conectando]
+    qr --> pairing[Vinculando]
+    address --> pairing
     code --> pairing
     pairing --> live
+    notfound --> qr
+    notfound --> address
     live --> settings[Ajustes]
     settings -->|Desvincular| welcome
 ```
 
-- **Buscar la notebook**: en Android 17 abre el selector del sistema (no pide permisos). En versiones anteriores muestra la lista propia con las notebooks encontradas. Si en 8 s no aparece nada: "No la encuentro. Probá con el código QR."
-- **Permiso de red local** (solo Android 17, solo si se usa QR o IP manual): pantalla previa que explica por qué y después el diálogo del sistema ("Dispositivos cercanos").
-- **Escanear código QR**: escáner de Google (no pide permiso de cámara). Si no hay Google Play Services, se ofrece "Ingresar la dirección" (IP y código).
+- **Buscar la notebook** (hito 6; si no existe, el botón no aparece): en Android 17 abre el selector del sistema (no pide permisos). En versiones anteriores muestra la lista propia con las notebooks encontradas. Si en 8 s no aparece nada: "No la encuentro. Probá con el código QR."
+- **Permiso de red local** (solo Android 17, cuando la app habla con la notebook sin el selector: QR, dirección, o selector que falla): pantalla previa que explica por qué y después el diálogo del sistema ("Dispositivos cercanos").
+- **Escanear código QR**: escáner de Google (no pide permiso de cámara). Si no hay Google Play Services, se ofrece "Ingresar la dirección".
+- **Ingresar la dirección**: dirección IP de la notebook y código.
+
+### Textos de conexión
+
+| Pantalla o caso | Texto |
+|---|---|
+| Bienvenida | "Conectá esta tablet con la notebook" / "En la notebook, hacé clic en el ícono de Atril que está junto al reloj." Botones: "Escanear el código QR", "Ingresar la dirección" y, si existe, "Buscar la notebook" |
+| Ingresar la dirección | Campo "Dirección" (ayuda: "Está en la ventana de la notebook, por ejemplo 192.168.0.23") y campo "Código" (numérico, agrupado de a 3; se envía al completarlo). El puerto se escribe solo si no es 47900: "192.168.0.23:48000" |
+| Vinculando | "Vinculando con {notebook}…" |
+| Código incorrecto o vencido (401) | "Ese código no sirve. Puede estar mal escrito o vencido: en la notebook tocá Renovar y escribí el nuevo." |
+| Demasiados intentos (429) | "Demasiados intentos. Probá de nuevo en {m:ss}." |
+| Sin respuesta | "No pude llegar a la notebook. Fijate que la tablet y la notebook estén en la misma red Wi-Fi." |
+| Red que no es local (403) | "Esta red no es una red local. Conectá la tablet al Wi-Fi de la notebook." |
+| QR ajeno | "Este código QR no es de Atril." |
+| Escáner no disponible | "El lector de QR necesita internet la primera vez. Mientras tanto, usá Ingresar la dirección." |
+| Antes del permiso | "Para hablar con la notebook, Android necesita el permiso Dispositivos cercanos." + "Continuar" |
+| Permiso negado | "Sin ese permiso la tablet no puede conectarse con la notebook." + "Probar de nuevo"; si quedó negado para siempre, "Abrir Ajustes de Android" |
+| Deep link con otra notebook vinculada | "¿Conectar con {notebook}? Esta tablet deja de estar vinculada con {anterior}." + "Conectar" / "Cancelar" |
+
+La app decide por el `type` del problema, nunca por su `title` o `detail`.
 
 ## En vivo
 
@@ -57,7 +84,8 @@ flowchart LR
 ```
 
 - Proporción 65/35. La columna derecha se puede ocultar desde ajustes (entonces la actual ocupa todo).
-- "Faltan N clics" solo aparece si la diapositiva tiene animaciones pendientes: avisa que el próximo clic no cambia de diapositiva.
+- "Faltan N clics" solo aparece si la diapositiva tiene animaciones pendientes: avisa que el próximo clic no cambia de diapositiva. Con uno: "Falta 1 clic".
+- Si las notas pasan de 32 sp o no entran, el panel "Sigue" se reduce a una línea ("Sigue: diapositiva 8") y la proporción pasa a 50/50.
 
 ### Teléfono vertical (ancho < 600 dp)
 
@@ -85,25 +113,40 @@ Ancho medio (600–840 dp): igual que la tablet con proporción 60/40 en horizon
 
 | Estado (`UiState`) | Qué se ve | Texto |
 |---|---|---|
-| `Connecting` | Logo chico + nombre de la notebook | "Conectando con {notebook}…" |
-| `WaitingForPowerPoint` | Ilustración tranquila | "Esperando PowerPoint en la notebook" |
-| `WaitingForShow` | Título de la presentación si hay | "Esperando que empiece la presentación" |
+| `Connecting` (de 0 a 15 s) | Logo chico + nombre de la notebook | "Conectando con {notebook}…" |
+| `NotFound` (desde los 15 s; sigue intentando) | Punto `danger` y los botones "Escanear el código QR", "Ingresar la dirección" y "Ajustes" | "No encuentro {notebook}" / "Fijate que la notebook esté prendida, con Atril abierto y en la misma red Wi-Fi que esta tablet. Sigo intentando." |
+| `HostReinstalled` (en la dirección guardada responde otro `host.id`) | Pantalla de aviso con "Volver a conectar" | "Atril se reinstaló en la notebook. Volvé a conectar esta tablet." |
+| `WaitingForPowerPoint` | El glifo de Atril en grande | "Esperando PowerPoint en la notebook" |
+| `WaitingForShow` (presentación que todavía no tuvo show) | Título de la presentación si hay | "Esperando que empiece la presentación" |
 | `Live` (`running`) | Layout de arriba | "Diapositiva {n} de {total}" |
 | `Live` (`black`) | Actual al 20 % + cartel centrado | "La pantalla está en negro" |
 | `Live` (`white`) | Actual al 20 % + cartel | "La pantalla está en blanco" |
-| `Live` (`paused`) | Chip en la barra | "En pausa" |
+| `Live` (`paused`) | Chip en la fila del contador | "En pausa" |
 | `Live` (diapositiva oculta) | Chip en el contador | "Diapositiva oculta" |
 | `Live` (última) | "Sigue" reemplazado por | "Es la última diapositiva" |
-| `Ended` | Última diapositiva atenuada | "Terminó la presentación" |
-| `Reconnecting` | Último frame al 40 % + banner arriba | "Reconectando con la notebook…" |
+| `Live` (`busy` por más de 3 s) | Chip ámbar en la fila del contador, sin atenuar | "PowerPoint no responde" |
+| `Live` (más de 20 s sin bytes del host) | Punto ámbar y chip | "Conexión inestable" |
+| `Ended` (pantalla negra del final, o `show: null` con la misma presentación después de un show, por ejemplo con `Esc`) | Última diapositiva atenuada, con sus notas y su contador | "Terminó la presentación" |
+| `Ended` (`notRunning` después de un show) | Igual | "Se cerró PowerPoint en la notebook" |
+| `Reconnecting` | Las imágenes al 40 %; notas, contador, reloj y cronómetro a contraste completo. Los primeros 3 s solo el punto ámbar; después el banner, en el lugar de la barra superior, sin mover la diapositiva | "Reconectando con la notebook…"; a los 60 s, "No puedo conectar con la notebook. Sigo intentando." |
+| `Unpaired` (401 durante un show) | Última diapositiva atenuada, banner y "Volver a conectar" | "Esta tablet se desvinculó de {notebook}" |
+| `Unpaired` (401 sin show) | Bienvenida con el mismo aviso | "Esta tablet se desvinculó de {notebook}" |
 | `Incompatible` | Pantalla de aviso | "Actualizá Atril en la notebook" / "Actualizá esta app" |
-| Imagen pendiente | Esqueleto 16:9 con el número grande | "Preparando diapositiva {n}…" |
+| Imagen pendiente o que no bajó | Marco estático con la proporción de la presentación y el número grande; las notas ocupan el resto. Se reintenta sola, sin ícono de error | "La imagen todavía no está lista" |
+| Siguiente sin imagen | Marco estático con el número | "Sigue: diapositiva {n}" |
 | Sin notas | Texto atenuado | "Sin notas" |
+
+- `Ended` se mantiene hasta que empieza otro show o cambia la presentación.
+- La atenuación de `Ended` es la misma de `Reconnecting`: solo imágenes, nunca las notas.
 
 ### Interacción
 
-- Un toque en cualquier parte muestra por 4 s una barra translúcida abajo: A−, A+, mostrar/ocultar siguiente, mostrar/ocultar notas, ajustes. Ningún gesto cambia de diapositiva.
-- Notas: scroll vertical; al cambiar de diapositiva vuelven arriba.
+- Una pulsación larga (600 ms) en cualquier parte muestra la barra de controles. Un toque o un scroll no hacen nada, y ningún gesto cambia de diapositiva.
+- La barra es opaca (`surfaceRaised`), no tapa el contador y lleva texto bajo cada ícono: "Letra −", "Letra +", "Siguiente", "Notas", "Ajustes".
+- Se oculta a los 4 s sin uso (desde la API 29, el tiempo recomendado del sistema si es mayor); cada uso reinicia el tiempo y con TalkBack activo no se oculta.
+- En "En vivo", Atrás pide "Tocá Atrás otra vez para salir".
+- Ajustes vuelve sola a "En vivo" tras 30 s sin uso si hay un show en curso.
+- Notas: scroll vertical; vuelven arriba cuando cambia la diapositiva actual. Si no entran, al pie y a contraste completo: "Siguen más notas ↓".
 - Pantalla siempre encendida con la vista abierta. Modo inmersivo (barras del sistema ocultas, aparecen deslizando).
 - Rotación libre por defecto; se puede fijar en ajustes.
 
@@ -136,7 +179,9 @@ Atkinson Hyperlegible Next (Braille Institute, OFL-1.1), empaquetada en la app. 
 | Contador "6 de 23" | 28 sp, SemiBold | 20 sp |
 | Etiquetas | 14 sp, Bold, tracking +8 % | 12 sp |
 | Notas (default) | 24 sp, interlineado 1,4 | 20 sp |
-| Notas (rango) | 16–44 sp en pasos de 2 | 14–36 sp |
+| Notas (rango) | 20–64 sp en pasos de 2 | 14–36 sp |
+
+El tamaño efectivo de las notas (ajuste propio × escala de fuente del sistema) tiene un tope de 64 sp.
 
 ### Espaciado, formas y movimiento
 
@@ -155,17 +200,28 @@ Atkinson Hyperlegible Next (Braille Institute, OFL-1.1), empaquetada en la app. 
 
 ## Host de Windows
 
+### Foco
+
+- Mientras hay una presentación en curso, Atril nunca toma el foco: el clic izquierdo en la bandeja solo muestra el estado en el tooltip, la ventana "Conectar un dispositivo" se abre solo desde el menú y sin activarse, y ningún aviso es modal ni aparece solo.
+- Las ventanas se abren siempre en la pantalla principal, junto a la bandeja, nunca en la del proyector.
+
 ### Bandeja
 
 | Ícono | Significado | Tooltip |
 |---|---|---|
+| Atril con "!" | La tablet no puede conectarse (tiene prioridad sobre los demás) | "Atril · La tablet no puede conectarse: {motivo}" |
 | Atril gris | Esperando PowerPoint | "Atril · Esperando PowerPoint" |
 | Atril blanco | PowerPoint abierto, sin show | "Atril · Listo · {n} dispositivos" |
 | Atril con punto verde | Show en curso | "Atril · Diapositiva 6 de 23 · {n} dispositivos" |
 | Atril con punto ámbar | Preparando diapositivas | "Atril · Preparando 12 de 24" |
 
-- Clic izquierdo: abre "Conectar un dispositivo".
-- Menú: Conectar un dispositivo… · Dispositivos vinculados · Iniciar con Windows ✓ · Regenerar diapositivas · Reparar la conexión de red · Abrir registro · Salir.
+- Motivos de "!": "la red está como Pública", "falta el permiso del firewall", "otro programa usa el puerto 47900", "la notebook no tiene red". La red Pública se revisa en cada cambio de red, sin ventanas modales.
+- PowerPoint abierto que Atril no ve (ROT o administrador): "Atril · PowerPoint está abierto pero Atril no lo ve: hacé clic en otra ventana y volvé (antes de empezar la presentación)".
+- Show que empezó con imágenes sin generar: "Atril · Faltan {n} imágenes: se generan cuando termine la presentación".
+- DNS-SD no disponible: la ventana dice "La búsqueda automática no está disponible en esta notebook: usá el código QR".
+- Clic izquierdo: sin show, abre "Conectar un dispositivo"; con show, solo el tooltip.
+- Menú: Conectar un dispositivo… · Dispositivos vinculados · Iniciar con Windows ✓ · Regenerar diapositivas · Reparar la conexión de red · Diagnóstico… · Abrir registro · Salir.
+- "Reparar la conexión de red" vuelve a crear la regla del firewall, revisa la red y el puerto, y contesta "Todo en orden" o el motivo.
 
 ### Ventana "Conectar un dispositivo" (420 × 600, fija)
 
@@ -195,6 +251,8 @@ Atkinson Hyperlegible Next (Braille Institute, OFL-1.1), empaquetada en la app. 
 └──────────────────────────────────────┘
 ```
 
+- Si la tablet no puede conectarse, el motivo reemplaza al QR, con su botón ("Cambiar a Privada", "Pedir permiso de nuevo").
+- Mientras faltan imágenes, en `warning`: "Faltan {n} imágenes: esperá antes de empezar la presentación".
 - Tema claro consistente en Windows 10 y 11 (Segoe UI Variable si existe, si no Segoe UI). No depende del modo oscuro de WinForms, que solo funciona en Windows 11.
 
 | Token (Windows) | Valor | Uso | Contraste sobre blanco |
@@ -212,7 +270,7 @@ Atkinson Hyperlegible Next (Braille Institute, OFL-1.1), empaquetada en la app. 
 
 ### Primer arranque
 
-1. Aviso propio antes del de Windows: "Para que la tablet vea las diapositivas, Windows te va a pedir permiso. Tocá Sí." → crea la regla de firewall (TCP 47900, perfil privado) con un pedido de elevación.
+1. Aviso propio antes del de Windows: "Para que la tablet vea las diapositivas, Windows te va a pedir permiso. Hacé clic en Sí." → crea la regla de firewall (TCP 47900, perfil privado) con un pedido de elevación. El servidor recién escucha en la red después de este paso.
 2. Si la red actual está marcada como pública: "Esta red está como Pública y Windows bloquea la conexión. Cambiala a Privada." con botón que abre la configuración de red.
 3. Abre "Conectar un dispositivo".
 

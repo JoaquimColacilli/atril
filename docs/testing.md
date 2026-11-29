@@ -123,7 +123,7 @@ En el MVP: los estados de "En vivo" (con clics pendientes, negro, oculta, últim
 
 ### Interacción
 
-- Un toque muestra los controles y se ocultan a los 4 s.
+- Una pulsación larga muestra los controles y se ocultan a los 4 s sin uso; un toque no hace nada.
 - A− y A+ respetan el rango y se guardan.
 - Ningún gesto cambia de diapositiva.
 - El contador tiene `liveRegion` educada y se anuncia como "Diapositiva 6 de 23".

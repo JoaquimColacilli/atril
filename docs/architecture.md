@@ -95,7 +95,7 @@ flowchart TB
 8. **Miembros opcionales por late binding.** `GetClickIndex`, `GetClickCount` y cualquier miembro que no exista en todas las versiones se llaman por `IDispatch` (`dynamic` o `GetIDsOfNames` + `Invoke`), nunca por vtable. `DISP_E_UNKNOWNNAME` o `DISP_E_MEMBERNOTFOUND` apagan esa capacidad para la sesión (ej. `clicks: null`).
 9. **Ocupado.** Si el `IMessageFilter` cancela (PowerPoint con un diálogo modal, por ejemplo), el estado pasa a `busy` sin perder la última diapositiva; vuelve a `connected` con la próxima lectura exitosa.
 10. **Desenganche.** Ante `RPC_E_DISCONNECTED` (0x80010108), `RPC_E_SERVER_DIED` (0x80010007), `RPC_E_SERVER_DIED_DNE` (0x80010012), `CO_E_OBJNOTCONNECTED` (0x800401FD), `RPC_S_SERVER_UNAVAILABLE` (0x800706BA) o `RPC_S_CALL_FAILED` (0x800706BE) se liberan todos los RCW y se vuelve a `notRunning`. Otra `COMException` se registra con su HRESULT, se conserva el último snapshot y se reintenta en la pasada siguiente.
-11. **Enganche que no llega.** Office puede registrarse en la ROT recién cuando pierde el foco, y un PowerPoint abierto como administrador no se ve desde un proceso normal. Si `POWERPNT.EXE` corre pero `GetActiveObject` falla, el log y `--diagnose` lo distinguen de "PowerPoint cerrado" y la bandeja dice "PowerPoint está abierto pero Atril no lo ve: hacé clic en otra ventana y volvé".
+11. **Enganche que no llega.** Office puede registrarse en la ROT recién cuando pierde el foco, y un PowerPoint abierto como administrador no se ve desde un proceso normal. Si `POWERPNT.EXE` corre pero `GetActiveObject` falla, el log y `--diagnose` lo distinguen de "PowerPoint cerrado" y la bandeja lo avisa con el texto de `docs/ux.md`.
 
 ### Servidor
 
