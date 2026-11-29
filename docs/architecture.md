@@ -58,8 +58,7 @@ flowchart TB
         tray[Bandeja y ventanas]
     end
     subgraph sta[Hilo PowerPoint · STA dedicado]
-        loop[Loop del actor] --> sink[Eventos COM]
-        loop --> rec[Reconciliación]
+        loop[Loop del actor] --> rec[Reconciliación]
         loop --> exp[Exportación]
     end
     subgraph pool[Thread pool]
@@ -73,7 +72,7 @@ flowchart TB
 
 - **Todo el COM vive en un solo hilo STA** (`ThreadPriority.BelowNormal`). Su loop:
   1. `MsgWaitForMultipleObjectsEx` espera a la vez el evento "hay comandos" y los mensajes de Windows, con un timeout igual al tiempo que falta para la próxima reconciliación.
-  2. Si hay mensajes, `PeekMessage`/`TranslateMessage`/`DispatchMessage` hasta vaciar la cola. Así llegan los eventos de PowerPoint y funciona el `IMessageFilter`.
+  2. Si hay mensajes, `PeekMessage`/`TranslateMessage`/`DispatchMessage` hasta vaciar la cola. Así funciona el `IMessageFilter`.
   3. Si hay comandos (prioridad de imagen, regenerar, detener), los ejecuta.
   4. Si venció el timeout, reconcilia.
 - Al arrancar el hilo se registra el `IMessageFilter` con `CoRegisterMessageFilter`: `RetryRejectedCall` reintenta cada 150 ms hasta 10 s acumulados y después cancela; el ciclo siguiente vuelve a intentar.
@@ -83,22 +82,20 @@ flowchart TB
 ### Adaptador de PowerPoint
 
 1. **Enganche.** Cada 2 s, si no hay sesión, intenta tomar la instancia abierta del ProgID `PowerPoint.Application` con P/Invoke a `ole32!CLSIDFromProgIDEx` + `oleaut32!GetActiveObject` (`Marshal.GetActiveObject` no existe en .NET moderno). Nunca crea una instancia nueva.
-2. **Eventos.** Se escuchan `SlideShowBegin`, `SlideShowNextSlide`, `SlideShowNextClick`, `SlideShowEnd`, `PresentationOpen`, `AfterPresentationOpen`, `PresentationSave` y `PresentationClose`. Un evento solo pide una reconciliación inmediata; nunca se usa el estado leído dentro del handler (`SlideShowNextSlide` ocurre antes de la transición).
-   - Primero se prueba el `+=` sobre `EApplication_Event` de la interop con tipos embebidos.
-   - Si en .NET 10 los eventos no llegan o el compilador marca APIs obsoletas, se implementa un sink propio con `IConnectionPointContainer.FindConnectionPoint` (interfaz de eventos `EApplication`) + `Advise`, con los DISPIDs leídos por reflexión desde la interop, nunca escritos de memoria.
-   - Si ninguna de las dos funciona en alguna PC, la reconciliación baja a 250 ms durante el show.
-   - El camino elegido queda en un ADR.
-3. **Reconciliación (fuente de verdad).** Cada 500 ms con un show abierto y cada 2 s sin show, lee `SlideShowWindows.Count`, `View.State`, `View.Slide.SlideIndex`, `View.CurrentShowPosition` y, si existen, `View.GetClickIndex()`/`View.GetClickCount()`. Arma el snapshot y lo publica solo si cambió. Si hay más de un show abierto, usa el último que empezó.
-4. **Metadatos por presentación** (una vez, cacheados por id): `SlideID`, oculta (`SlideShowTransition.Hidden`), notas (placeholder de cuerpo de `NotesPage`), relación de aspecto (`PageSetup`), configuración del show (`RangeType`, `StartingSlide`, `EndingSlide`, show personalizado, `LoopUntilStopped`). `ShowSequence` (en Core, puro) calcula posición, total y siguiente a partir de eso.
+2. **Eventos.** En el MVP no se escuchan (ADR-0009): PowerPoint los entrega de forma sincrónica y un hilo de Atril ocupado demoraría el clicker. `--self-test` sí los escucha y mide si llegan, para decidir después.
+3. **Reconciliación (fuente de verdad).** Cada 250 ms con un show abierto y cada 2 s sin show, lee `SlideShowWindows.Count`, `View.State`, `View.Slide.SlideIndex`, `View.CurrentShowPosition` y, si existen, `View.GetClickIndex()`/`View.GetClickCount()`. Arma el snapshot y lo publica solo si cambió. Si hay más de un show abierto, usa el último que empezó. `GetClickIndex` puede devolver valores especiales negativos: se acotan entre 0 y el total.
+4. **Metadatos por presentación** (una vez, cacheados por id): `SlideID`, oculta (`SlideShowTransition.Hidden`), notas (placeholder de cuerpo de `NotesPage`), relación de aspecto (`PageSetup`), configuración del show (`RangeType`, `StartingSlide`, `EndingSlide`, show personalizado, `LoopUntilStopped`). `ShowSequence` (en Core, puro) calcula posición, total y siguiente a partir de eso. Las notas de la actual y la siguiente se releen en cada cambio de diapositiva, por si se editaron sin guardar.
 5. **Exportación.** `Slide.Export(ruta, "PNG", 1600, alto)` a `%LocalAppData%\AtrilData\cache\slides\<presentationId>\<index>.png`, escribiendo a un temporal y moviendo.
-   - Prioridad: actual > siguiente > siguiente+1 > resto en orden del show > ocultas.
-   - Al abrir una presentación se generan todas en segundo plano.
-   - Con el show corriendo, nunca se exporta en los 700 ms posteriores a un cambio (para no competir con la transición) y el resto, que no es actual ni siguiente, espera 5 s sin cambios y sale de a una cada 1,5 s.
-6. **Id de presentación.** `p_` + 16 hex del SHA-256 de (ruta completa o nombre, lista de `SlideID`, `LastWriteTimeUtc` y tamaño del archivo si existe). Cambia si se guarda una versión nueva.
-7. **Liberación de COM.** Cada pasada usa un `ComScope` que libera con `Marshal.ReleaseComObject` todo objeto intermedio, sin cadenas de dos puntos (`app.SlideShowWindows[1].View` se hace en tres pasos). Entre pasadas solo viven la `Application` y el sink. Cerrar PowerPoint con Atril abierto no puede dejar `POWERPNT.EXE` vivo.
+   - Prioridad: actual > siguiente > resto en orden del show > ocultas.
+   - Sin show, al abrir una presentación se generan todas en segundo plano, de a una.
+   - Mientras PowerPoint exporta no atiende el clicker. Con el show abierto solo se exportan la actual y la siguiente si faltan, nunca en los 700 ms posteriores a un cambio y solo si la última exportación tardó menos de 250 ms; el resto espera a que termine el show.
+   - El log registra la duración de cada exportación; `--self-test` y `--diagnose` la informan.
+6. **Id de presentación.** `p_` + 16 hex del SHA-256 de (ruta completa o nombre, lista de `SlideID`, `LastWriteTimeUtc` y tamaño del archivo si existe, y un contador de regeneración). Cambia si se guarda una versión nueva o con "Regenerar diapositivas", así la tablet baja las imágenes nuevas aunque las viejas estén en su caché.
+7. **Liberación de COM.** Cada pasada usa un `ComScope` que libera con `Marshal.ReleaseComObject` todo objeto intermedio, sin cadenas de dos puntos (`app.SlideShowWindows[1].View` se hace en tres pasos). Entre pasadas solo vive la `Application`. Cerrar PowerPoint con Atril abierto no puede dejar `POWERPNT.EXE` vivo: si al cerrarlo con la X queda invisible y sin presentaciones porque Atril tiene una referencia, Atril la libera y pasa a `notRunning`. Nunca se engancha a una instancia invisible que no abrió él.
 8. **Miembros opcionales por late binding.** `GetClickIndex`, `GetClickCount` y cualquier miembro que no exista en todas las versiones se llaman por `IDispatch` (`dynamic` o `GetIDsOfNames` + `Invoke`), nunca por vtable. `DISP_E_UNKNOWNNAME` o `DISP_E_MEMBERNOTFOUND` apagan esa capacidad para la sesión (ej. `clicks: null`).
 9. **Ocupado.** Si el `IMessageFilter` cancela (PowerPoint con un diálogo modal, por ejemplo), el estado pasa a `busy` sin perder la última diapositiva; vuelve a `connected` con la próxima lectura exitosa.
-10. **Desenganche.** Ante `RPC_E_DISCONNECTED` (0x80010108), `RPC_S_SERVER_UNAVAILABLE` (0x800706BA) o `RPC_S_CALL_FAILED` (0x800706BE) se liberan todos los RCW y se vuelve a `notRunning`.
+10. **Desenganche.** Ante `RPC_E_DISCONNECTED` (0x80010108), `RPC_E_SERVER_DIED` (0x80010007), `RPC_E_SERVER_DIED_DNE` (0x80010012), `CO_E_OBJNOTCONNECTED` (0x800401FD), `RPC_S_SERVER_UNAVAILABLE` (0x800706BA) o `RPC_S_CALL_FAILED` (0x800706BE) se liberan todos los RCW y se vuelve a `notRunning`. Otra `COMException` se registra con su HRESULT, se conserva el último snapshot y se reintenta en la pasada siguiente.
+11. **Enganche que no llega.** Office puede registrarse en la ROT recién cuando pierde el foco, y un PowerPoint abierto como administrador no se ve desde un proceso normal. Si `POWERPNT.EXE` corre pero `GetActiveObject` falla, el log y `--diagnose` lo distinguen de "PowerPoint cerrado" y la bandeja dice "PowerPoint está abierto pero Atril no lo ve: hacé clic en otra ventana y volvé".
 
 ### Servidor
 
@@ -144,12 +141,13 @@ Fuera de la carpeta que administra Velopack, para que una actualización no borr
 |---|---|
 | Core | ninguno |
 | Server | framework ASP.NET Core |
-| PowerPoint | `Microsoft.Office.Interop.PowerPoint` (embebida), `Microsoft.Windows.CsWin32` |
+| PowerPoint | `Microsoft.Office.Interop.PowerPoint` (embebida), `Microsoft.Windows.CsWin32`, framework ASP.NET Core (solo por `ILogger`) |
 | App | `QRCoder` (`PngByteQRCode`), `Velopack`, `Serilog.Extensions.Hosting`, `Serilog.Sinks.File`, `Microsoft.Windows.CsWin32` |
 | DemoServer | `QRCoder` (`AsciiQRCode`) |
-| Tests | `xunit.v3`, `Microsoft.AspNetCore.Mvc.Testing`, `Microsoft.Extensions.TimeProvider.Testing`, `Shouldly` |
+| Tests | `xunit.v3.mtp-off` (xUnit v3 sin Microsoft.Testing.Platform, para correr con VSTest y `--filter`), `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, `Microsoft.AspNetCore.Mvc.Testing`, `Microsoft.Extensions.TimeProvider.Testing`, `Shouldly` |
+| Herramientas | `vpk` (herramienta local de .NET) |
 
-Nada más sin ADR. FluentAssertions queda afuera (licencia comercial desde la v8).
+Nada más sin ADR. FluentAssertions queda afuera (licencia comercial desde la v8). La interop de PowerPoint no trae `office.dll`: los miembros con tipos de Office (`MsoTriState`) se llaman por late binding.
 
 ## App de Android
 
@@ -185,17 +183,18 @@ flowchart TB
 | `:feature:live` | Vista "En vivo" adaptable |
 | `:feature:settings` | Tamaño de texto, mostrar siguiente/notas, orientación, alto contraste, desvincular, acerca de, modo diagnóstico |
 
-Un `feature` nunca depende de otro `feature`. Build: AGP 9 estable con Kotlin integrado, Gradle 9, JDK 21, version catalog (`gradle/libs.versions.toml`), convention plugins en `build-logic/`. `minSdk 23`, `targetSdk`/`compileSdk 37` (si el AGP estable no soporta 37, 36 y se anota en el PR).
+Un `feature` nunca depende de otro `feature`. Build: AGP 9 estable con Kotlin integrado, Gradle 9, JDK 21, version catalog (`gradle/libs.versions.toml`), convention plugins en `build-logic/`. `minSdk 24` (ADR-0010), `targetSdk 37` y `compileSdk` 37.2 (Compose 1.13 exige 37.1 o superior).
 
-Dependencias: Compose BOM, Material 3 (1.5+), `material3-adaptive`, Navigation 3, Lifecycle, Hilt + KSP, `kotlinx-serialization-json`, coroutines, OkHttp 5 + `okhttp-sse`, Coil 3 + `coil-network-okhttp`, DataStore, `play-services-code-scanner`. Tests: JUnit 4, Robolectric, Roborazzi, Turbine, `mockwebserver3`, Compose UI Test. Formato: Spotless + ktlint. Nada más sin ADR.
+Dependencias: Compose BOM, Material 3 (1.5+), `material3-adaptive`, Navigation 3 (con `lifecycle-viewmodel-navigation3`), Lifecycle, Activity Compose, Core KTX y `core-splashscreen`, Hilt + KSP (con `hilt-lifecycle-viewmodel-compose`), `kotlinx-serialization-json`, coroutines, OkHttp 5 + `okhttp-sse`, Coil 3 + `coil-network-okhttp`, DataStore, `play-services-code-scanner`. Tests: JUnit 4, Robolectric, Roborazzi (con `roborazzi-compose` y `roborazzi-junit-rule`), Turbine, `mockwebserver3`, `kotlinx-coroutines-test`, Compose UI Test. Formato: Spotless + ktlint. Nada más sin ADR. Las fechas usan `kotlin.time.Instant`: `java.time` no existe antes de la API 26.
 
 ### Red
 
 - Tres clientes OkHttp que comparten pool y dispatcher: API (conexión 3 s, lectura 10 s), SSE (lectura 35 s: si en 35 s no llega ni un byte, la conexión se da por muerta) e imágenes (para Coil).
 - Los tres usan el `socketFactory` de la `Network` Wi-Fi por la que se resolvió el host, para no salir por datos móviles cuando el Wi-Fi de la iglesia no tiene internet.
+- Cuando el Wi-Fi vuelve, Android crea una `Network` nueva y los clientes atados a la vieja fallan para siempre. Un `NetworkCallback` sigue la `Network` Wi-Fi vigente: si cambia, los clientes se reconstruyen sobre la nueva y el backoff de reconexión vuelve a empezar.
 - Interceptores: `Authorization`, `X-Atril-Protocol: 1`, y uno que rechaza destinos que no sean IP privada o link-local.
 - `network_security_config` con tráfico en claro permitido en `base-config` (no se pueden declarar rangos de IP), justificado en ADR-0008.
-- Coil 3 con caché de disco cuya clave es `hostId + ruta`, no la URL con IP, así sobrevive a cambios de DHCP. Precarga la siguiente y la siguiente+1.
+- Coil 3 con caché de disco cuya clave es `hostId + ruta`, no la URL con IP, así sobrevive a cambios de DHCP. Precarga la siguiente (el snapshot no trae la que viene después).
 
 ### Descubrimiento
 
@@ -248,8 +247,7 @@ sequenceDiagram
     participant K as Kestrel
     participant A as App Android
     C->>P: Av Pág
-    P-->>S: SlideShowNextSlide
-    S->>P: reconciliación (lee el estado real)
+    S->>P: reconciliación cada 250 ms (lee el estado real)
     S->>K: snapshot revision 43
     K-->>A: event: state (≈ 1 KB)
     A->>A: muestra la imagen cacheada y precarga la siguiente
@@ -276,7 +274,8 @@ sequenceDiagram
 |---|---|
 | PowerPoint cerrado | `powerPoint: notRunning`; la app muestra "Esperando PowerPoint en la notebook" |
 | PowerPoint con un diálogo abierto | `busy`; la app mantiene la última diapositiva |
-| Evento perdido | La reconciliación lo corrige en ≤ 500 ms |
+| Cambio de diapositiva | La reconciliación lo ve en ≤ 250 ms (no hay eventos en el MVP) |
+| PowerPoint abierto pero fuera de la ROT o como administrador | El log y `--diagnose` lo distinguen y la bandeja lo avisa |
 | Imagen no generada | `image: null`; la app muestra el esqueleto con el número y las notas |
 | Host reiniciado | Nueva sesión; la app reemplaza el estado al ver una `revision` menor |
 | Token revocado | `401`; la app vuelve a la pantalla de conexión |

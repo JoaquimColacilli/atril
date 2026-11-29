@@ -17,7 +17,7 @@
 | Punta a punta | Test instrumentado + DemoServer + emulador API 37 | Después del MVP (`e2e.yml`) |
 | Manual | Checklists B y C (A después del MVP) | Celular de Joaco, la iglesia |
 
-El MVP no tiene emulador (la PC de Joaco no tiene virtualización en el firmware). La API 23 no entra en Robolectric 4.18, que empieza en la 24: la cubren lint (`NewApi` contra `minSdk 23`) y la tablet en la checklist C.
+El MVP no tiene emulador (la PC de Joaco no tiene virtualización en el firmware). Robolectric 4.18 empieza en la API 24, que es el `minSdk` (ADR-0010).
 
 ## Host
 
@@ -61,7 +61,7 @@ Si al empezar ya hay un PowerPoint abierto con presentaciones, los tests se salt
 1. PowerPoint abierto sin presentaciones: `connected` y `presentation: null`.
 2. Abrir la presentación: `slideCount: 8`, notas leídas, `aspectRatio` 1,7778.
 3. Empezar el show: `running`, posición 1, total 7.
-4. `View.Next()`: snapshot nuevo en menos de 300 ms con eventos, o de 600 ms solo con reconciliación.
+4. `View.Next()`: snapshot nuevo en menos de 350 ms (reconciliación a 250 ms, ADR-0009).
 5. En la 3: `clicks {0,3}`; después de `Next()`, `{1,3}`.
 6. `GotoSlide(5)`: `hidden: true` y `position: null`.
 7. `View.State` en negro y en blanco: `black` y `white`.
@@ -79,9 +79,11 @@ La PC de Joaco no tiene PowerPoint, así que el adaptador se prueba de verdad en
 
 - Si ya hay presentaciones abiertas, no toca nada: lo avisa y sale con código 3.
 - Si PowerPoint no está instalado, lo informa y sale con código 2.
-- Si PowerPoint no está abierto, lo abre solo para la prueba y lo cierra al final; si ya estaba abierto sin presentaciones, lo deja abierto.
-- Arma por COM una presentación temporal (6 diapositivas 16:9, la 3 con 3 animaciones, la 5 oculta, notas con acentos, saltos de línea y emojis), corre el show con el mismo actor del host y prueba: enganche, metadatos y notas, inicio, avanzar, clics, oculta, negro, blanco, última, fin, salida, exportación de las 6 imágenes, eventos recibidos, cierre y que `POWERPNT.EXE` termine (si lo abrió la prueba).
-- Escribe `logs\selftest-<fecha>.txt` con OK o FALLA por paso, sus milisegundos, la versión y bitness de PowerPoint y el camino de eventos que funcionó. Sale con 0 si todo dio OK y con 1 si algo falló.
+- Si Atril ya está corriendo en la bandeja, pide salir de Atril primero y sale con código 4 (dos actores sobre el mismo PowerPoint falsean la prueba).
+- Si PowerPoint no está abierto, lo abre solo para la prueba y lo cierra al final. Si está abierto sin presentaciones (lo abrió una persona), se engancha por la ROT como en el culto y al final pide cerrarlo con la X para verificar que `POWERPNT.EXE` termina en menos de 10 s.
+- Arma por COM una presentación temporal (6 diapositivas 16:9, la 3 con 3 animaciones, la 5 oculta, notas con acentos, saltos de línea y emojis), corre el show con el mismo actor del host y prueba: enganche, metadatos y notas, inicio, avanzar, clics, oculta, negro, blanco, última, fin, salida, exportación de las 6 imágenes, eventos recibidos (ADR-0009), cierre y que `POWERPNT.EXE` termine.
+- Mide la latencia `View.Next()` → snapshot con y sin una exportación en curso, y la duración de cada exportación.
+- Escribe `logs\selftest-<fecha>.txt` con OK o FALLA por paso, sus milisegundos, la versión y bitness de PowerPoint y cuántos eventos llegaron, y lo muestra en una ventana al terminar. Sale con 0 si todo dio OK y con 1 si algo falló.
 
 ### Rendimiento del host
 
@@ -125,7 +127,7 @@ En el MVP: los estados de "En vivo" (con clics pendientes, negro, oculta, últim
 - A− y A+ respetan el rango y se guardan.
 - Ningún gesto cambia de diapositiva.
 - El contador tiene `liveRegion` educada y se anuncia como "Diapositiva 6 de 23".
-- Todos los tests de UI corren con `enableAccessibilityChecks()` (tamaño táctil, contraste, etiquetas).
+- `enableAccessibilityChecks()` necesita API 34 en un dispositivo y no funciona en Robolectric. Sin emulador, los tests de UI verifican con aserciones propias que cada control mida al menos 48 dp y tenga etiqueta, y un test JVM verifica el contraste de los tokens.
 
 ### Punta a punta (después del MVP)
 
@@ -165,7 +167,7 @@ El agente maneja el celular por `adb` (instalar, abrir, `input tap` sobre coorde
 1. Instalar el Setup.exe (x86 si Windows es de 32 bits: Configuración → Sistema → Acerca de). Si aparece SmartScreen: "Más información" → "Ejecutar de todas formas".
 2. Aceptar el aviso del firewall. Si la red figura como Pública, cambiarla a Privada.
 3. Menú de la bandeja → "Diagnóstico…" y guardar el informe para el agente.
-4. Con PowerPoint sin presentaciones abiertas: `Atril.exe --self-test` desde una terminal en la carpeta de Atril (`%LocalAppData%\Atril\current`) y guardar `logs\selftest-<fecha>.txt` para el agente.
+4. Autoprueba: salir de Atril desde la bandeja, abrir PowerPoint sin presentaciones, Win + R → `%LocalAppData%\Atril\current\Atril.exe --self-test`, seguir lo que pide (al final, cerrar PowerPoint con la X) y guardar `%LocalAppData%\AtrilData\logs\selftest-<fecha>.txt` para el agente. Volver a abrir Atril desde el menú Inicio.
 5. Abrir la presentación del domingo y esperar "24 de 24 listas".
 6. Tablet: instalar el APK, "Buscar la notebook", elegirla y escribir el código.
 7. F5 en la notebook con el proyector: la tablet muestra la 1.
@@ -178,5 +180,5 @@ El agente maneja el celular por `adb` (instalar, abrir, `input tap` sobre coorde
 14. Reiniciar la notebook: Atril arranca solo y la tablet reconecta.
 15. 90 minutos de show con la tablet enchufada: la pantalla no se apaga.
 16. CPU y RAM de Atril durante 5 minutos de show (Administrador de tareas), anotadas en el PR.
-17. Comparar la fluidez de las transiciones en el proyector con Atril abierto y cerrado.
+17. Retardo clic → proyector: filmar con el S25 a 240 fps el LED del clicker y la pantalla proyectada, diez clics con Atril abierto y diez con Atril cerrado; anotar la CPU de `POWERPNT.EXE` en los dos casos.
 18. Si la tablet no ve la notebook pero el diagnóstico dice que `/v1/health` local responde: revisar el firewall del antivirus o el aislamiento de clientes del Wi-Fi (probar con el hotspot de un celular).

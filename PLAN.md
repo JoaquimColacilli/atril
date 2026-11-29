@@ -57,7 +57,7 @@ El agente actualiza esta tabla a medida que avanza.
 - **Notebook de la iglesia:** Lenovo ThinkPad viejo, Windows 10, Intel HD Graphics, proyector como pantalla 2 extendida (1280×720, a la derecha de la pantalla principal de 1366 px). Windows 10 está fuera de soporte desde octubre de 2025; la versión exacta de Windows y de PowerPoint se confirma con `Atril.exe --diagnose`.
 - **PC de Joaco:** Windows 11, sin PowerPoint y sin virtualización en el firmware (no hay emulador de Android).
 - **Red:** el Wi-Fi de la iglesia puede no tener internet y puede aislar clientes.
-- **Dispositivos:** la tablet del pastor tiene una versión de Android desconocida (por eso `minSdk 23`). Celular de prueba: Galaxy S25 Ultra con Android 17.
+- **Dispositivos:** la tablet del pastor tiene una versión de Android desconocida (`minSdk 24`, ADR-0010). Celular de prueba: Galaxy S25 Ultra con Android 17.
 - **Costo:** nada pago.
 - **Prioridad:** ante cualquier conflicto, gana la proyección (ver el resumen de `docs/architecture.md`).
 
@@ -67,6 +67,7 @@ Se miden, no se suponen. Cómo medir cada uno: `docs/testing.md`. Los que depend
 
 | Métrica | Objetivo |
 |---|---|
+| Retardo clic → proyector con Atril abierto | El mismo que con Atril cerrado (± 1 cuadro a 240 fps) |
 | CPU del host sin show | < 0,5 % promedio en 60 s |
 | CPU del host con show (un cambio cada 5 s) | < 2 % promedio, sin picos > 15 % |
 | RAM del host | < 90 MB de working set privado |
@@ -106,7 +107,7 @@ Cada hito termina con su DoD cumplido, commits pusheados y la fila de la tabla a
 
 ### Hito 3 — Adaptador de PowerPoint y `--self-test`
 
-- Actor STA con su loop, `IMessageFilter`, enganche, eventos con sink propio (ADR-0009), reconciliación, metadatos y notas, exportación con prioridad, `ComScope`, late binding, `busy` y desenganche.
+- Actor STA con su loop, `IMessageFilter`, enganche, reconciliación a 250 ms sin eventos (ADR-0009), metadatos y notas, exportación con prioridad (nada más que actual y siguiente durante el show), `ComScope`, late binding, `busy`, desenganche y liberación cuando PowerPoint queda invisible.
 - Tests de integración que arman su propia presentación por COM (`Category=PowerPoint`), escritos y marcados: en la PC de Joaco se saltean.
 - `Atril.exe --self-test` (`docs/testing.md`), con una `Atril.App` mínima (Generic Host, servidor, `--demo`, bandeja con "Salir") que se completa en el hito 5.
 - **DoD:** lógica pura del adaptador verde; sin PowerPoint, `--self-test` informa que no está instalado y sale con código 2.
@@ -115,6 +116,7 @@ Cada hito termina con su DoD cumplido, commits pusheados y la fila de la tabla a
 
 - `/impeccable shape` sobre `docs/ux.md` antes de la UI.
 - `:core:model`, `:core:network`, `:core:data`, `:core:designsystem`, `:core:testing`, `:feature:connect` (bienvenida, QR, código + IP) y `:feature:live`, con deep link `atril://pair` y el escáner de Google.
+- Permiso `ACCESS_LOCAL_NETWORK` con su pantalla previa y el caso "denegado": en Android 17 el QR y la IP manual no pasan por el selector.
 - En vivo adaptable con todos los estados de `docs/ux.md`, A− y A+, pantalla encendida, modo inmersivo, edge-to-edge y reconexión.
 - Tests: JVM (`mockwebserver3`, Turbine, contrato), Robolectric en varias API y Roborazzi de los estados principales en teléfono y tablet.
 - **DoD:** tests verdes; en el celular de Joaco la app se empareja con el DemoServer por QR y por código + IP, sigue `n`, `p`, `b`, `w`, `e`, y reconecta al cortar y levantar el DemoServer.
@@ -143,6 +145,7 @@ Cada hito termina con su DoD cumplido, commits pusheados y la fila de la tabla a
 - `tools/release.ps1`: versión por parámetro; APK firmado con la keystore de `%USERPROFILE%\.atril\` (se crea la primera vez); Setup.exe y portable `win-x64` y `win-x86`; `SHA256SUMS.txt`; `gh release create` con notas.
 - `/review` y `/cso` sobre el diff de la rama (subagentes), arreglos, CI verde, merge, tag `v0.1.0` y release.
 - README con las instrucciones de instalación.
+- El release sale como prerelease: el adaptador nunca corrió contra PowerPoint real. Joaco lo promueve (`gh release edit v0.1.0 --prerelease=false`) cuando `--self-test` da 0 en la notebook.
 - **DoD:** release publicado con todos los assets; el APK del release instalado en el celular y el Setup.exe x64 en la PC de Joaco.
 
 ## Después del MVP
@@ -154,13 +157,33 @@ Cada hito termina con su DoD cumplido, commits pusheados y la fila de la tabla a
 - Alto contraste.
 - Baseline profile.
 - TLS (ADR-0008, opción B).
+- De la revisión de ingeniería (severidad media y baja):
+  - fixtures de `busy`, `paused`, `white` y "PowerPoint sin presentación", y el `UiState` de `busy` en `docs/ux.md`;
+  - reloj del host sin el primer `state` de cada conexión, o medido con `/v1/health`;
+  - aviso a los 20 s sin bytes, antes de cortar a los 35 s;
+  - valores de enum desconocidos en el cliente y su regla en `docs/protocol.md`;
+  - `validate.py` con chequeo real de `date-time`;
+  - filtros por ruta en cada job del CI;
+  - DNS-SD con instancia estable en ASCII y el nombre en el TXT; v1 solo IPv4 en `docs/protocol.md`; un interruptor de depuración para forzar cada estrategia de descubrimiento en el S25;
+  - plan B si la cuenta de la notebook no es administradora, y reglas de firewall leídas con `INetFwPolicy2` (incluidas las de bloqueo);
+  - aviso si Windows es anterior a 1607 y la matriz de soporte de .NET 10 en Riesgos;
+  - latencia medida en la app, `reportFullyDrawn()` y el último snapshot guardado para el arranque en frío;
+  - `startedAt` guardado por presentación, para que el cronómetro no vuelva a cero si Atril se reinicia;
+  - exportaciones fallidas con backoff y abandono; IPs del QR probadas en paralelo;
+  - schemas con partes comunes (`host`, versión, `slide`); `WWW-Authenticate` en 401 y `Upgrade` en 426;
+  - tope global de intentos por código, IPv6 agrupada por /64 y conexiones por IP;
+  - confirmación "¿Conectar con {notebook}?" al abrir un deep link (sin TLS no hay integridad del host);
+  - puerto ocupado o cambiado en ajustes;
+  - antivirus que pone en cuarentena el instalador sin firma, en Riesgos y en la checklist C;
+  - `--host-id` en el DemoServer para el e2e; `/review` por hito sobre su rango de commits; fuentes de los hechos de `docs/research.md` sin link.
 
 ## Riesgos
 
 | Riesgo | Prob. | Impacto | Mitigación |
 |---|---|---|---|
-| El adaptador llega a la iglesia sin haber corrido contra PowerPoint real | Alta | Alto | `--self-test` antes del culto, reconciliación como fuente de verdad, logs detallados; lo que salga va a v0.1.1 |
-| Los eventos COM no llegan en .NET 10 | Media | Medio | Sink propio (ADR-0009); reconciliación a 250 ms durante el show si no llegan; `--self-test` lo mide |
+| El adaptador llega a la iglesia sin haber corrido contra PowerPoint real | Alta | Alto | Release como prerelease hasta que `--self-test` dé 0; reconciliación como fuente de verdad; logs detallados; lo que salga va a v0.1.1 |
+| Atril demora a PowerPoint (eventos sincrónicos o exportar durante el show) | Media | Alto | Sin eventos (ADR-0009); durante el show solo se exportan actual y siguiente y solo si exportar tarda menos de 250 ms |
+| Versiones reales de la tablet y la notebook desconocidas hasta la iglesia | Alta | Alto | Joaco pasa antes los datos de "Acerca de" de la tablet (Android y Google Play Services) y de la notebook (`winver`, 32 o 64 bits, versión de PowerPoint) |
 | PowerPoint de la notebook viejo o sin algunos miembros | Media | Bajo | Late binding y capacidades por sesión |
 | Windows de la notebook anterior a 1903 | Baja | Bajo | Sin DNS-SD; QR o IP |
 | Windows de 32 bits en la notebook | Media | Alto | Build `win-x86` en cada release |
@@ -169,7 +192,8 @@ Cada hito termina con su DoD cumplido, commits pusheados y la fila de la tabla a
 | Wi-Fi con aislamiento de clientes | Baja | Alto | Diagnóstico lo detecta; usar otra red (hotspot de un celular) |
 | Selector de Android 17 con fallas en Samsung | Media | Medio | Camino del permiso `ACCESS_LOCAL_NETWORK` |
 | Escáner de QR sin descargar y sin internet en la iglesia | Media | Bajo | Descarga anticipada del módulo; código manual |
-| Sin emulador, y Robolectric empieza en la API 24: la 23 no tiene tests automáticos | Media | Medio | Lint `NewApi` contra `minSdk 23`, Robolectric en 24, 26, 30, 34 y 37, y la tablet real en la checklist C |
+| Sin emulador: la tablet vieja solo se prueba en Robolectric | Media | Medio | Robolectric en 24 (`minSdk`, ADR-0010), 26, 30, 34 y 37, y la tablet real en la checklist C |
+| La tablet tiene Android 6 y no puede instalar la app (`minSdk 24`) | Baja | Alto | Joaco confirma la versión antes; si es Android 6, build aparte con Compose viejo (ADR-0010) |
 | Capturas de Roborazzi distintas entre Windows y Linux | Media | Bajo | Fuente propia empaquetada; si persiste, grabarlas en CI |
 | SmartScreen al instalar sin firma | Alta | Bajo | Pasos en el README |
 | Pérdida de la keystore | Baja | Alto | Backup que hace Joaco |
@@ -181,4 +205,6 @@ Cada hito termina con su DoD cumplido, commits pusheados y la fila de la tabla a
 - Emparejar el celular por depuración inalámbrica (Opciones de desarrollador → Depuración inalámbrica → "Vincular dispositivo con código de sincronización") y pasarle al agente IP, puerto y código para `adb pair`.
 - Iniciar sesión en `gh` (`gh auth login --web`) si el keyring no tiene la cuenta JoaquimColacilli.
 - Guardar en su gestor de contraseñas la keystore y su contraseña.
+- Pasar antes de la iglesia la versión de Android y de Google Play Services de la tablet, y de la notebook `winver`, si Windows es de 32 o 64 bits y la versión de PowerPoint.
+- Promover el release a definitivo cuando `--self-test` dé 0 en la notebook.
 - En la iglesia: correr `Atril.exe --self-test`, la checklist C con el proyector y la tablet de su papá, instalar el APK en la tablet (permitir apps de origen desconocido) y pasarle al agente los informes de `--self-test` y `--diagnose`.
