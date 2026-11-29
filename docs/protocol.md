@@ -44,18 +44,18 @@ atril://pair?v=1&id=h_3c9e1f0a7b2d4e68&name=Notebook%20Iglesia&code=482913&port=
 |---|---|---|
 | `GET /v1/health` | no | `200 {"status":"ok","hostTime":"…"}` (la app lo usa para medir la diferencia de reloj en el modo diagnóstico) |
 | `GET /v1/hello` | no | `200 HelloResponse` |
-| `POST /v1/pair` | no | `200 PairResponse` · `401 invalid-code` · `429 too-many-attempts` (con `Retry-After`) |
+| `POST /v1/pair` | no | `200 PairResponse` · `400 bad-request` · `401 invalid-code` · `429 too-many-attempts` (con `Retry-After`) |
 | `GET /v1/state` | sí | `200 StateSnapshot` |
 | `GET /v1/events` | sí | `200 text/event-stream` |
 | `GET /v1/presentations/{presentationId}/slides/{index}.png` | sí | `200 image/png` con `ETag` · `304` · `404 not-found` si todavía no se generó |
 | `DELETE /v1/devices/self` | sí | `204` (el dispositivo se desvincula a sí mismo) |
 
-Cualquier pedido desde una IP no privada recibe `403 forbidden-network`. Un cliente con un `protocol` mayor que el del host recibe `426 incompatible-protocol` en `/v1/pair` y `/v1/events` si manda `X-Atril-Protocol`.
+Un cuerpo que no es `application/json` o no cumple el schema recibe `400 bad-request`. Cualquier pedido desde una IP no privada recibe `403 forbidden-network`. Un cliente con un `protocol` mayor que el del host recibe `426 incompatible-protocol` en `/v1/pair` y `/v1/events` si manda `X-Atril-Protocol`.
 
 ### Reglas de emparejamiento
 
 - El código tiene 6 dígitos, se genera al abrir la ventana "Conectar un dispositivo", dura 10 minutos y es de un solo uso.
-- Límite: 5 intentos fallidos cada 5 minutos por IP de origen; después `429` con `Retry-After`.
+- Límite: 5 intentos cada 5 minutos por IP de origen (IPv6 agrupada por /64), contados antes de leer el cuerpo y descontados si el código es correcto; después `429` con `Retry-After`. A los 10 códigos incorrectos el código vigente se invalida y hay que renovarlo en la notebook.
 - Un mismo `device.id` que vuelve a emparejar reemplaza su token anterior.
 
 ## Stream de eventos
@@ -74,7 +74,7 @@ data: {}
 - Al conectar, el host manda enseguida el snapshot vigente.
 - Después manda un `state` por cada cambio, agrupando cambios seguidos (como mucho uno cada 30 ms).
 - Si pasan 15 s sin cambios manda `event: ping` con `data: {}`. El cliente lo ignora; solo sirve para que la conexión no quede muda.
-- El cliente considera la conexión muerta si pasan 35 s sin recibir bytes, y reconecta con backoff (0,5 s, 1 s, 2 s, 4 s, tope 5 s, con jitter completo). `Last-Event-ID` es opcional: el host siempre responde con el estado vigente.
+- El cliente considera la conexión muerta si pasan 35 s sin recibir bytes, y reconecta con backoff (0,5 s, 1 s, 2 s, 4 s, tope 5 s; cada espera es al azar entre la mitad y el total del paso). `Last-Event-ID` es opcional: el host siempre responde con el estado vigente.
 - `revision` crece de a uno por cada snapshot publicado dentro de una sesión del host. Si el cliente recibe una `revision` menor que la última que vio con el mismo `host.id`, el host se reinició: reemplaza el estado sin más.
 - Eventos con un `event` desconocido se ignoran.
 

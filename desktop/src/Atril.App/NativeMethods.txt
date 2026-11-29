@@ -1,0 +1,7 @@
+DestroyIcon
+DnsServiceConstructInstance
+DnsServiceRegister
+DnsServiceDeRegister
+DnsServiceFreeInstance
+DNS_QUERY_OPTIONS
+DNS_REQUEST_PENDING

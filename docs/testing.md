@@ -9,10 +9,15 @@
 | Servidor | `WebApplicationFactory` + `FakeTimeProvider` | CI (ubuntu) y local |
 | Adaptador de PowerPoint | xUnit v3, `Category=PowerPoint` | Local, en una PC con PowerPoint |
 | Lógica de Android | JUnit 4 + Turbine + `mockwebserver3` | CI (ubuntu) y local |
+| Flujos clave en varias API | Robolectric en SDK 24, 26, 30, 34 y 37 | CI (ubuntu) y local |
 | Capturas | Roborazzi sobre Robolectric | CI (ubuntu) y local |
 | Interacción de UI | Compose UI Test sobre Robolectric | CI (ubuntu) y local |
-| Punta a punta | Test instrumentado + DemoServer + emulador API 37 | `e2e.yml` (manual) y local |
-| Manual | Checklists A, B y C | PC de Joaco, su celular, la iglesia |
+| Celular | `adb` por depuración inalámbrica (`screencap`, `uiautomator dump`, `input tap`) | Galaxy S25 Ultra de Joaco |
+| Autoprueba de PowerPoint | `Atril.exe --self-test` | Notebook de la iglesia |
+| Punta a punta | Test instrumentado + DemoServer + emulador API 37 | Después del MVP (`e2e.yml`) |
+| Manual | Checklists B y C (A después del MVP) | Celular de Joaco, la iglesia |
+
+El MVP no tiene emulador (la PC de Joaco no tiene virtualización en el firmware). Robolectric 4.18 empieza en la API 24, que es el `minSdk` (ADR-0010).
 
 ## Host
 
@@ -56,7 +61,7 @@ Si al empezar ya hay un PowerPoint abierto con presentaciones, los tests se salt
 1. PowerPoint abierto sin presentaciones: `connected` y `presentation: null`.
 2. Abrir la presentación: `slideCount: 8`, notas leídas, `aspectRatio` 1,7778.
 3. Empezar el show: `running`, posición 1, total 7.
-4. `View.Next()`: snapshot nuevo en menos de 300 ms con eventos, o de 600 ms solo con reconciliación.
+4. `View.Next()`: snapshot nuevo en menos de 350 ms (reconciliación a 250 ms, ADR-0009).
 5. En la 3: `clicks {0,3}`; después de `Next()`, `{1,3}`.
 6. `GotoSlide(5)`: `hidden: true` y `position: null`.
 7. `View.State` en negro y en blanco: `black` y `white`.
@@ -67,6 +72,18 @@ Si al empezar ya hay un PowerPoint abierto con presentaciones, los tests se salt
 12. Cerrar PowerPoint: `notRunning`, y `POWERPNT.EXE` termina en menos de 10 s.
 
 La detección de capacidades por late binding se prueba con un fake de la abstracción que hace las llamadas por `IDispatch` (miembro inexistente → capacidad apagada, sin excepción).
+
+### Autoprueba en la notebook (`--self-test`)
+
+La PC de Joaco no tiene PowerPoint, así que el adaptador se prueba de verdad en la notebook con `Atril.exe --self-test`:
+
+- Si ya hay presentaciones abiertas, no toca nada: lo avisa y sale con código 3.
+- Si PowerPoint no está instalado, lo informa y sale con código 2.
+- Si Atril ya está corriendo en la bandeja, pide salir de Atril primero y sale con código 4 (dos actores sobre el mismo PowerPoint falsean la prueba).
+- Si PowerPoint no está abierto, lo abre solo para la prueba y lo cierra al final. Si está abierto sin presentaciones (lo abrió una persona), se engancha por la ROT como en el culto y al final pide cerrarlo con la X para verificar que `POWERPNT.EXE` termina en menos de 10 s.
+- Arma por COM una presentación temporal (6 diapositivas 16:9, la 3 con 3 animaciones, la 5 oculta, notas con acentos, saltos de línea y emojis), corre el show con el mismo actor del host y prueba: enganche, metadatos y notas, inicio, avanzar, clics, oculta, negro, blanco, última, fin, salida, exportación de las 6 imágenes, eventos recibidos (ADR-0009), cierre y que `POWERPNT.EXE` termine.
+- Mide la latencia `View.Next()` → snapshot con y sin una exportación en curso, y la duración de cada exportación.
+- Escribe `logs\selftest-<fecha>.txt` con OK o FALLA por paso, sus milisegundos, la versión y bitness de PowerPoint y cuántos eventos llegaron, y lo muestra en una ventana al terminar. Sale con 0 si todo dio OK y con 1 si algo falló.
 
 ### Rendimiento del host
 
@@ -89,6 +106,7 @@ El log del host registra, por cambio de diapositiva, los milisegundos entre el e
 - `SessionRepository`: transiciones de la máquina de estados; revisión menor del mismo host reemplaza; repetida se ignora; si en esa IP responde otro `host.id`, se descarta y se vuelve a resolver.
 - Reloj del host: mediana del offset y cronómetro correctos con diferencias positivas y negativas.
 - ViewModels: cada fixture `state-*.json` produce el `UiState` esperado.
+- Robolectric en SDK 24, 26, 30, 34 y 37: emparejar por deep link y por código + IP contra un `MockWebServer`, ver un cambio de diapositiva, perder el stream y volver ("Reconectando…" y vuelta a "En vivo"), y desvincular.
 
 ### Capturas (Roborazzi)
 
@@ -101,26 +119,28 @@ El log del host registra, por cambio de diapositiva, los milisegundos entre el e
 
 Las diapositivas de las capturas salen de `desktop/assets/demo/` (copiadas a los recursos de test). La comparación es exacta; si Windows y Linux renderizan distinto pese a la fuente empaquetada, se graban en CI y se documenta en el PR.
 
+En el MVP: los estados de "En vivo" (con clics pendientes, negro, oculta, última, terminó, reconectando, imagen pendiente), Esperando PowerPoint, Bienvenida y Código, en teléfono vertical y tablet horizontal con escala de fuente 1,0. El resto de la matriz queda para después.
+
 ### Interacción
 
-- Un toque muestra los controles y se ocultan a los 4 s.
+- Una pulsación larga muestra los controles y se ocultan a los 4 s sin uso; un toque no hace nada.
 - A− y A+ respetan el rango y se guardan.
 - Ningún gesto cambia de diapositiva.
 - El contador tiene `liveRegion` educada y se anuncia como "Diapositiva 6 de 23".
-- Todos los tests de UI corren con `enableAccessibilityChecks()` (tamaño táctil, contraste, etiquetas).
+- `enableAccessibilityChecks()` necesita API 34 en un dispositivo y no funciona en Robolectric. Sin emulador, los tests de UI verifican con aserciones propias que cada control mida al menos 48 dp y tenga etiqueta, y un test JVM verifica el contraste de los tokens.
 
-### Punta a punta
+### Punta a punta (después del MVP)
 
 - `e2e.yml`: DemoServer en segundo plano (`--pairing-code 123456 --auto-advance 2s`), emulador API 37 con KVM (`ReactiveCircus/android-emulator-runner`), `adb shell pm grant` del permiso `ACCESS_LOCAL_NETWORK`, y un test que abre `atril://pair?v=1&id=…&name=Demo&code=123456&port=47900&ip=10.0.2.2`, se empareja y ve tres cambios en menos de 10 s.
 - En el emulador el descubrimiento por NSD no ve al host (la red del emulador está detrás de un NAT); el descubrimiento se prueba en dispositivos físicos.
 
-### Modo diagnóstico de la app
+### Modo diagnóstico de la app (después del MVP)
 
 En Ajustes, cinco toques sobre la versión. Muestra host, IP, red, diferencia de reloj (5 pedidos a `/v1/health`, el de menor ida y vuelta), latencia publicación → pantalla de los últimos 50 cambios (p50 y p95), reconexiones y último error, con un botón "Copiar informe".
 
 ## Checklists manuales
 
-### A — PC de Joaco + emulador
+### A — PC de Joaco + emulador (después del MVP)
 
 1. `dotnet run --project desktop/tools/Atril.DemoServer -- --pairing-code 123456`.
 2. Emulador API 37: emparejar por deep link o IP `10.0.2.2` y seguir los cambios con las teclas del DemoServer.
@@ -129,32 +149,36 @@ En Ajustes, cinco toques sobre la versión. Muestra host, IP, red, diferencia de
 
 ### B — PC de Joaco + Galaxy S25 Ultra en la misma Wi-Fi
 
+El agente maneja el celular por `adb` (instalar, abrir, `input tap` sobre coordenadas de `uiautomator dump`, `screencap`); lo físico lo hace Joaco. Nunca se apaga el Wi-Fi del celular: se corta el `adb` inalámbrico.
+
 1. "Buscar la notebook": aparece el selector del sistema, se elige la PC y se pide el código.
-2. QR con la cámara del sistema (abre la app por el deep link) y con el escáner de la app.
+2. QR con la cámara del sistema (abre la app por el deep link) y con el escáner de la app; deep link por `adb shell am start -d "atril://pair?..."`.
 3. Camino del permiso de red local: pantalla previa, diálogo del sistema; si se niega, mensaje claro y forma de reintentar.
-4. Cambios desde el DemoServer (`n`, `p`, `b`, `w`, `e`) y, si hay PowerPoint, con una presentación real con animaciones y una oculta.
-5. Wi-Fi apagado y prendido, modo avión, cambio de red.
-6. Rotación, fuente del sistema al máximo, TalkBack.
+4. Cambios desde el DemoServer (`n`, `p`, `b`, `w`, `e`).
+5. Cortar el DemoServer y volver a levantarlo: "Reconectando…" con la última diapositiva atenuada y vuelta a "En vivo" en menos de 5 s.
+6. Rotación y fuente del sistema al máximo.
 7. App 10 minutos en segundo plano: al volver reconecta en menos de 5 s.
 8. 30 minutos sin tocar: la pantalla sigue encendida.
 9. Desvincular desde la app y desde la notebook.
+10. Arranque en frío con `adb shell am start -W` hasta la última diapositiva vista.
 
 ### C — Iglesia: notebook + proyector + tablet del pastor
 
 1. Instalar el Setup.exe (x86 si Windows es de 32 bits: Configuración → Sistema → Acerca de). Si aparece SmartScreen: "Más información" → "Ejecutar de todas formas".
-2. Aceptar el aviso del firewall. Si la red figura como Pública, cambiarla a Privada.
+2. Aceptar el aviso de Atril y el pedido de permiso de Windows para el firewall.
 3. Menú de la bandeja → "Diagnóstico…" y guardar el informe para el agente.
-4. Abrir la presentación del domingo y esperar "24 de 24 listas".
-5. Tablet: instalar el APK, "Buscar la notebook", elegirla y escribir el código.
-6. F5 en la notebook con el proyector: la tablet muestra la 1.
-7. Diez clics rápidos con el clicker: la tablet termina en la diapositiva correcta.
-8. Diapositiva con animaciones: "Faltan N clics" correcto.
-9. `B` (negro), `W` (blanco) y volver.
-10. Última diapositiva: "Es la última diapositiva". `Esc`: "Terminó la presentación".
-11. Wi-Fi de la tablet apagado 20 s: "Reconectando…" y vuelta en menos de 5 s.
-12. Cerrar y abrir PowerPoint: "Esperando PowerPoint" y vuelta.
-13. Reiniciar la notebook: Atril arranca solo y la tablet reconecta.
-14. 90 minutos de show con la tablet enchufada: la pantalla no se apaga.
-15. CPU y RAM de Atril durante 5 minutos de show (Administrador de tareas), anotadas en el PR.
-16. Comparar la fluidez de las transiciones en el proyector con Atril abierto y cerrado.
-17. Si la tablet no ve la notebook pero el diagnóstico dice que `/v1/health` local responde: revisar el firewall del antivirus o el aislamiento de clientes del Wi-Fi (probar con el hotspot de un celular).
+4. Autoprueba: salir de Atril desde la bandeja, abrir PowerPoint sin presentaciones, Win + R → `%LocalAppData%\Atril\current\Atril.exe --self-test`, seguir lo que pide (al final, cerrar PowerPoint con la X) y guardar `%LocalAppData%\AtrilData\logs\selftest-<fecha>.txt` para el agente. Volver a abrir Atril desde el menú Inicio.
+5. Abrir la presentación del domingo y esperar "24 de 24 listas".
+6. Tablet: instalar el APK, "Buscar la notebook", elegirla y escribir el código.
+7. F5 en la notebook con el proyector: la tablet muestra la 1.
+8. Diez clics rápidos con el clicker: la tablet termina en la diapositiva correcta.
+9. Diapositiva con animaciones: "Faltan N clics" correcto.
+10. `B` (negro), `W` (blanco) y volver.
+11. Última diapositiva: "Es la última diapositiva". `Esc`: "Terminó la presentación".
+12. Wi-Fi de la tablet apagado 20 s: "Reconectando…" y vuelta en menos de 5 s.
+13. Cerrar y abrir PowerPoint: "Esperando PowerPoint" y vuelta.
+14. Reiniciar la notebook: Atril arranca solo y la tablet reconecta.
+15. 90 minutos de show con la tablet enchufada: la pantalla no se apaga.
+16. CPU y RAM de Atril durante 5 minutos de show (Administrador de tareas), anotadas en el PR.
+17. Retardo clic → proyector: filmar con el S25 a 240 fps el LED del clicker y la pantalla proyectada, diez clics con Atril abierto y diez con Atril cerrado; anotar la CPU de `POWERPNT.EXE` en los dos casos.
+18. Si la tablet no ve la notebook pero el diagnóstico dice que `/v1/health` local responde: revisar el firewall del antivirus o el aislamiento de clientes del Wi-Fi (probar con el hotspot de un celular).

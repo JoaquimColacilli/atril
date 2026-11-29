@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connect_welcome_title">Conectá esta tablet con la notebook</string>
+    <string name="connect_welcome_body">En la notebook, hacé clic en el ícono de Atril que está junto al reloj.</string>
+    <string name="connect_unpaired">Esta tablet se desvinculó de %1$s</string>
+    <string name="action_scan_qr">Escanear el código QR</string>
+    <string name="action_enter_address">Ingresar la dirección</string>
+    <string name="connect_address_title">Ingresar la dirección</string>
+    <string name="connect_address_label">Dirección</string>
+    <string name="connect_address_help">Está en la ventana de la notebook, por ejemplo 192.168.0.23</string>
+    <string name="connect_address_invalid">Revisá la dirección: tiene que ser como 192.168.0.23</string>
+    <string name="connect_code_label">Código</string>
+    <string name="connect_code_help">Son los 6 números que muestra la notebook</string>
+    <string name="action_connect">Conectar</string>
+    <string name="action_back">Volver</string>
+    <string name="action_scan_again">Escanear de nuevo</string>
+    <string name="connect_pairing">Vinculando con %1$s…</string>
+    <string name="connect_pairing_generic">Vinculando con la notebook…</string>
+    <string name="error_invalid_code">Ese código no sirve. Puede estar mal escrito o vencido: en la notebook tocá Renovar y escribí el nuevo.</string>
+    <string name="error_too_many_attempts">Demasiados intentos. Probá de nuevo en %1$s.</string>
+    <string name="error_unreachable">No pude llegar a la notebook. Fijate que la tablet y la notebook estén en la misma red Wi-Fi.</string>
+    <string name="error_forbidden_network">Esta red no es una red local. Conectá la tablet al Wi-Fi de la notebook.</string>
+    <string name="error_incompatible">Actualizá Atril en la notebook</string>
+    <string name="error_failed">No se pudo vincular. Probá de nuevo.</string>
+    <string name="error_foreign_qr">Este código QR no es de Atril.</string>
+    <string name="error_scanner_unavailable">El lector de QR necesita internet la primera vez. Mientras tanto, usá Ingresar la dirección.</string>
+    <string name="permission_explain">Para hablar con la notebook, Android necesita el permiso Dispositivos cercanos.</string>
+    <string name="permission_denied">Sin ese permiso la tablet no puede conectarse con la notebook.</string>
+    <string name="action_continue">Continuar</string>
+    <string name="action_try_again">Probar de nuevo</string>
+    <string name="action_open_android_settings">Abrir Ajustes de Android</string>
+    <string name="replace_host_question">¿Conectar con %1$s? Esta tablet deja de estar vinculada con %2$s.</string>
+    <string name="replace_same_host_question">¿Volver a vincular esta tablet con %1$s (%2$s)?</string>
+    <string name="action_confirm_connect">Conectar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_find">Buscar la notebook</string>
+    <string name="find_title">Buscar la notebook</string>
+    <string name="find_searching">Buscando notebooks con Atril en esta red…</string>
+    <string name="find_none">No la encuentro. Probá con el código QR.</string>
+    <string name="code_title">Ingresar el código</string>
+    <string name="code_body">Escribí el código que muestra %1$s.</string>
+</resources>

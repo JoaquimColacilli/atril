@@ -4,7 +4,42 @@
 
 Que quien predica vea en una tablet Android apoyada en el atril, sin darse vuelta, la diapositiva que PowerPoint está proyectando, la que sigue y sus notas. El host es una notebook vieja con Windows 10 y la proyección no se puede ver afectada.
 
-## Alcance
+## MVP (v0.1.0)
+
+El 29/11/2026 Joaco decidió sacar el MVP en el día. Esta sección manda sobre el resto de este documento, `AGENTS.md`, `CLAUDE.md` y `docs/agent/PROMPT.md`.
+
+- **Una rama y un PR.** Todo va en `feature/mvp`, con un único PR en draft contra `main` desde que existe el CI, así cada push lo corre. Los hitos de abajo son etapas dentro de esa rama. Al final: `/review`, CI verde, merge, tag `v0.1.0` y release.
+- **Sin emulador.** La PC de Joaco no tiene la virtualización habilitada en el firmware y no se puede reiniciar. Android se prueba con tests JVM, Robolectric en varias API, Roborazzi y el Galaxy S25 Ultra por depuración inalámbrica (`docs/testing.md`).
+- **Sin PowerPoint en la PC de Joaco.** El adaptador se prueba con tests marcados y con `Atril.exe --self-test`, que Joaco corre en la notebook de la iglesia.
+- **Release local.** `tools/release.ps1` arma y publica v0.1.0 desde la PC de Joaco. El release por CI queda para después.
+
+### Alcance, en orden de prioridad
+
+Si el día se acorta, se corta desde abajo.
+
+1. **Host:** Core, Server con todo `docs/protocol.md`, adaptador de PowerPoint completo con `--self-test`, y DemoServer.
+2. **Android:** emparejar por QR (escáner y deep link) o por código + IP; vista En vivo adaptable con todos los estados de `docs/ux.md`, A− y A+, pantalla encendida, modo inmersivo y reconexión.
+3. **Bandeja:** "Conectar un dispositivo", primer arranque (firewall), autoarranque, logs, `--diagnose` y `--demo`. Instalador Velopack x64 y x86.
+4. **Buscar la notebook:** DNS-SD en el host, selector en Android 17 y NSD en las versiones anteriores.
+5. **Ajustes mínimos** (tamaño de notas, mostrar siguiente y notas, desvincular), ícono y pulido con `/impeccable` (`shape` antes de la UI; `critique` y `polish` al final).
+
+### Hitos
+
+El agente actualiza esta tabla a medida que avanza.
+
+| Hito | Contenido | Estado |
+|---|---|---|
+| 0 | Entorno, skills y revisión del diseño | hecho |
+| 1 | Esqueleto, contrato y CI | hecho |
+| 2 | Host: núcleo, servidor y DemoServer | hecho |
+| 3 | Adaptador de PowerPoint y `--self-test` | hecho (falta correrlo con PowerPoint real en la notebook) |
+| 4 | Android: emparejamiento y En vivo | hecho y probado en el S25 |
+| 5 | Bandeja, diagnóstico e instalador | hecho y probado en la PC de Joaco (instalar, autoarranque, desinstalar) |
+| 6 | Buscar la notebook | hecho; selector de Android 17 probado en el S25 |
+| 7 | Ajustes, ícono y pulido | hecho |
+| 8 | Release v0.1.0 | hecho: merge, tag y release desde el último commit de `feature/mvp` |
+
+## Alcance de v1
 
 **Incluye**
 - Host de Windows en la bandeja: enganche a PowerPoint, estado del show, imágenes, servidor en la red local, descubrimiento, emparejamiento, instalador, autoarranque y diagnóstico.
@@ -20,145 +55,180 @@ Que quien predica vea en una tablet Android apoyada en el atril, sin darse vuelt
 ## Restricciones
 
 - **Notebook de la iglesia:** Lenovo ThinkPad viejo, Windows 10, Intel HD Graphics, proyector como pantalla 2 extendida (1280×720, a la derecha de la pantalla principal de 1366 px). Windows 10 está fuera de soporte desde octubre de 2025; la versión exacta de Windows y de PowerPoint se confirma con `Atril.exe --diagnose`.
+- **PC de Joaco:** Windows 11, sin PowerPoint y sin virtualización en el firmware (no hay emulador de Android).
 - **Red:** el Wi-Fi de la iglesia puede no tener internet y puede aislar clientes.
-- **Dispositivos:** la tablet del pastor tiene una versión de Android desconocida (por eso `minSdk 23`). Celular de prueba: Galaxy S25 Ultra con Android 17.
+- **Dispositivos:** la tablet del pastor tiene una versión de Android desconocida (`minSdk 24`, ADR-0010). Celular de prueba: Galaxy S25 Ultra con Android 17.
 - **Costo:** nada pago.
 - **Prioridad:** ante cualquier conflicto, gana la proyección (ver el resumen de `docs/architecture.md`).
 
 ## Presupuestos
 
-Se miden, no se suponen. Cómo medir cada uno: `docs/testing.md`.
+Se miden, no se suponen. Cómo medir cada uno: `docs/testing.md`. Los que dependen de PowerPoint o de la notebook se miden en la iglesia.
 
 | Métrica | Objetivo |
 |---|---|
+| Retardo clic → proyector con Atril abierto | El mismo que con Atril cerrado (± 1 cuadro a 240 fps) |
 | CPU del host sin show | < 0,5 % promedio en 60 s |
 | CPU del host con show (un cambio cada 5 s) | < 2 % promedio, sin picos > 15 % |
 | RAM del host | < 90 MB de working set privado |
 | Latencia clic → tablet, misma red | < 300 ms p95 |
 | Primera generación de 30 diapositivas en la notebook | < 60 s |
 | Arranque en frío de la app hasta la última diapositiva vista | < 2 s |
-| Reconexión tras volver el Wi-Fi | < 5 s |
+| Reconexión tras volver el host o el Wi-Fi | < 5 s |
 | Tamaño del APK | < 12 MB |
 
-## Estado de las fases
+## Hitos en detalle
 
-El agente actualiza esta tabla en el PR de cada fase.
+Cada hito termina con su DoD cumplido, commits pusheados y la fila de la tabla actualizada.
 
-| Fase | Rama | Estado |
-|---|---|---|
-| 0 | `feature/fase-0-preparacion` | pendiente |
-| 1 | `feature/fase-1-esqueleto-contrato-ci` | pendiente |
-| 2 | `feature/fase-2-host-servidor-demo` | pendiente |
-| 3 | `feature/fase-3-adaptador-powerpoint` | pendiente |
-| 4 | `feature/fase-4-bandeja-instalador` | pendiente |
-| 5 | `feature/fase-5-android-datos-red` | pendiente |
-| 6 | `feature/fase-6-android-interfaz` | pendiente |
-| 7 | `feature/fase-7-punta-a-punta` | pendiente |
-| 8 | `feature/fase-8-release` | pendiente |
+### Hito 0 — Entorno y revisión del diseño
 
-## Fases
+- Informe de entorno en el cuerpo del PR; se instaló lo que faltaba (.NET SDK 10, JDK 21, `jsonschema`, Android SDK) y las skills de android/skills y Roborazzi.
+- Revisión con `/plan-eng-review` y `/plan-design-review`. Lo de severidad alta que afecta al MVP se aplicó a los docs; el resto está en "Después del MVP".
 
-Cada fase es una rama y un PR. Está terminada cuando cumple su DoD, el CI está verde y el PR quedó mergeado.
+### Hito 1 — Esqueleto, contrato y CI
 
-### Fase 0 — Preparación y revisión del diseño
-
-- Informe de entorno: Windows, .NET SDK, JDK, Android SDK y emulador, Python, `gh` (cuenta activa), identidad de git y PowerPoint (si está, versión y bitness).
-- Instalar lo que falte (winget, Android Studio o sdkmanager). Lo que necesite a Joaco se le pide.
-- Skills disponibles y las que se instalaron (ver `CLAUDE.md`).
-- Revisión del diseño con `/plan-eng-review` y `/plan-design-review` sobre este plan y `docs/`. Los hallazgos aceptados se aplican a los docs (con ADR si cambian una decisión) y los rechazados se justifican en el PR.
-- **DoD:** PR solo de docs mergeado, con el informe completo en el cuerpo.
-
-### Fase 1 — Esqueleto, contrato y CI
-
-- `desktop/`: `Atril.slnx`, `global.json`, `Directory.Build.props`, `Directory.Packages.props`, proyectos y tests con las referencias de `docs/architecture.md` y `EnableWindowsTargeting` para compilar todo en Linux; test de arquitectura.
+- `desktop/`: `Atril.slnx`, `Directory.Build.props`, `Directory.Packages.props`, proyectos y tests con las referencias de `docs/architecture.md` y `EnableWindowsTargeting` para compilar todo en Linux; test de arquitectura. `global.json` en la raíz del repo (el SDK lo busca desde el directorio actual).
 - DTOs del protocolo en Core y test de contrato: cada fixture se deserializa, se vuelve a serializar y queda igual (`JsonNode.DeepEquals`).
-- `android/`: wrapper de Gradle, version catalog, `build-logic` con convention plugins, módulos vacíos, Spotless. `:core:model` con los modelos y el mismo test de contrato, que usa `protocol/v1/fixtures` como recursos de test sin copiarlos.
+- `android/`: wrapper de Gradle, version catalog, `build-logic` con convention plugins, módulos, Spotless. `:core:model` con los modelos y el mismo test de contrato, que usa `protocol/v1/fixtures` como recursos de test sin copiarlos.
 - `.github/workflows/ci.yml` en `pull_request` y `workflow_dispatch`, sin correr para cambios solo de docs, con `concurrency` que cancela corridas viejas y caché de NuGet y Gradle:
   - `protocol` (ubuntu): `python protocol/validate.py`;
-  - `desktop` (ubuntu): build de toda la solución + tests de Core y Server;
+  - `desktop` (ubuntu): build de toda la solución + tests sin la categoría PowerPoint;
   - `android` (ubuntu): `spotlessCheck`, `lintDebug`, `testDebugUnitTest`, `verifyRoborazziDebug`, `assembleDebug`.
-- Windows solo se usa en el workflow de release, para no gastar minutos de CI del plan gratuito (los runners de Windows cuentan doble).
-- **DoD:** CI verde; `dotnet test` y `gradlew test` verdes en local.
+- **DoD:** PR draft abierto con el CI verde; `dotnet test` y `gradlew testDebugUnitTest` verdes en local.
 
-### Fase 2 — Host: núcleo, servidor y modo demo
+### Hito 2 — Host: núcleo, servidor y DemoServer
 
-- Core: `StateStore` (revisiones, agrupado de 30 ms), `ShowSequence`, `PairingCode`, `PairingAttemptLimiter`, tokens, ids, `QrPayload`, registro de dispositivos en JSON con escritura atómica.
+- Core: `StateStore` (revisiones, agrupado de 30 ms), `ShowSequence`, `PairingCode`, `PairingAttemptLimiter`, tokens, ids, `QrPayload`, filtro de red, registro de dispositivos en JSON con escritura atómica.
 - Server: todo `docs/protocol.md` (endpoints, SSE con `state` y `ping`, auth, filtro de red, ProblemDetails, imágenes con ETag, `304` e `immutable`).
 - Fakes: `DemoPresentationSource` sobre `desktop/assets/demo/demo.json`.
 - `tools/Atril.DemoServer`: imprime IPs, código y un QR en texto (`AsciiQRCode`), acepta `--pairing-code` y `--auto-advance`, y con teclas en la consola pasa de diapositiva (`n`, `p`), pone negro o blanco (`b`, `w`), termina (`e`) y sale (`q`).
-- `Atril.App` mínima: Generic Host + servidor + DNS-SD + `--demo`, ícono de bandeja con "Salir".
-- **DoD:** escenarios de servidor de `docs/testing.md` verdes; `curl -N` contra el DemoServer muestra `state` y `ping`; `DnsServiceRegister` informa registro exitoso en el log.
+- **DoD:** escenarios de servidor de `docs/testing.md` verdes; `curl.exe -N` contra el DemoServer muestra `state` y `ping`.
 
-### Fase 3 — Adaptador de PowerPoint
+### Hito 3 — Adaptador de PowerPoint y `--self-test`
 
-- Primero el spike de eventos (ver `docs/architecture.md`) y un ADR con el camino elegido.
-- Actor STA con su loop, `IMessageFilter`, enganche, reconciliación, metadatos y notas, exportación con prioridad, `ComScope`, late binding, `busy` y desenganche.
-- Tests de integración que arman su propia presentación por COM y cubren los escenarios de `docs/testing.md`.
-- Si la PC de Joaco no tiene PowerPoint: tests escritos y marcados, y la verificación pasa a la checklist de la notebook (se aclara en el PR).
-- **DoD:** escenarios verdes con PowerPoint real (o pendientes documentados); cerrar PowerPoint no deja `POWERPNT.EXE` vivo; CPU del actor medida en reposo.
+- Actor STA con su loop, `IMessageFilter`, enganche, reconciliación a 250 ms sin eventos (ADR-0009), metadatos y notas, exportación con prioridad (nada más que actual y siguiente durante el show), `ComScope`, late binding, `busy`, desenganche y liberación cuando PowerPoint queda invisible.
+- Tests de integración que arman su propia presentación por COM (`Category=PowerPoint`), escritos y marcados: en la PC de Joaco se saltean.
+- `Atril.exe --self-test` (`docs/testing.md`), con una `Atril.App` mínima (Generic Host, servidor, `--demo`, bandeja con "Salir") que se completa en el hito 5.
+- **DoD:** lógica pura del adaptador verde; sin PowerPoint, `--self-test` informa que no está instalado y sale con código 2.
 
-### Fase 4 — App de bandeja, diagnóstico e instalador
+### Hito 4 — Android: emparejamiento y En vivo
 
-- Bandeja con íconos por estado y menú; ventana "Conectar un dispositivo" (QR con `PngByteQRCode`, código con vencimiento y "Renovar", red, progreso de imágenes, dispositivos vinculados con "Desvincular"); ajustes; primer arranque (firewall y red pública); instancia única; autoarranque; logs; `--diagnose`.
-- Velopack: hooks y `vpk pack` local (Setup.exe y portable).
-- Medición de CPU y RAM en la PC de Joaco con el modo demo y, si hay, con PowerPoint.
-- **DoD:** en la PC de Joaco: instalar con el Setup.exe, arrancar, emparejar con `curl.exe`, verificar la clave de autoarranque y lanzar ese mismo comando a mano, desinstalar y comprobar que se borró `AtrilData`.
+- `/impeccable shape` sobre `docs/ux.md` antes de la UI.
+- `:core:model`, `:core:network`, `:core:data`, `:core:designsystem`, `:core:testing`, `:feature:connect` (bienvenida, QR, código + IP) y `:feature:live`, con deep link `atril://pair` y el escáner de Google.
+- Permiso `ACCESS_LOCAL_NETWORK` con su pantalla previa y el caso "denegado": en Android 17 el QR y la IP manual no pasan por el selector.
+- En vivo adaptable con todos los estados de `docs/ux.md`, A− y A+, pantalla encendida, modo inmersivo, edge-to-edge y reconexión.
+- Tests: JVM (`mockwebserver3`, Turbine, contrato), Robolectric en varias API y Roborazzi de los estados principales en teléfono y tablet.
+- **DoD:** tests verdes; en el celular de Joaco la app se empareja con el DemoServer por QR y por código + IP, sigue `n`, `p`, `b`, `w`, `e`, y reconecta al cortar y levantar el DemoServer.
 
-### Fase 5 — Android: datos, red y descubrimiento
+### Hito 5 — Bandeja, diagnóstico e instalador
 
-- `:core:model`, `:core:network`, `:core:discovery` y `:core:data` según `docs/architecture.md`, con deep link `atril://pair`.
-- Tests JVM con `mockwebserver3` y Turbine, más contrato.
-- Pantallas provisorias (sin diseño final) para probar contra el DemoServer.
-- **DoD:** tests verdes; en el emulador (por `10.0.2.2`) y en el celular de Joaco, la app se empareja con el DemoServer y sigue los cambios.
+- Bandeja con íconos por estado y menú; ventana "Conectar un dispositivo" (QR con `PngByteQRCode`, código con vencimiento y "Renovar", red, progreso de imágenes, dispositivos vinculados con "Desvincular"); primer arranque (firewall); instancia única; autoarranque; logs; `--diagnose` y `--demo`.
+- Velopack: hooks y `desktop/tools/pack.ps1` (Setup.exe y portable, `win-x64` y `win-x86`).
+- **DoD:** en la PC de Joaco: instalar con el Setup.exe, arrancar, emparejar con `curl.exe`, verificar la clave de autoarranque y lanzar ese mismo comando a mano, desinstalar y comprobar que se borró `AtrilData`; CPU y RAM medidas en modo demo.
 
-### Fase 6 — Android: interfaz
+### Hito 6 — Buscar la notebook
 
-- `/impeccable shape` sobre `docs/ux.md` antes de codear; lo que cambie se actualiza en el doc.
-- `:core:designsystem` (tokens, Atkinson Hyperlegible Next en `res/font` con su `OFL.txt`, componentes), `:feature:connect`, `:feature:live`, `:feature:settings`, íconos (adaptable y monocromo) y splash.
-- Roborazzi con la matriz de `docs/testing.md`.
-- `/impeccable critique` y `audit` sobre las capturas; `harden` y `polish` al final.
-- **DoD:** matriz de capturas completa; test que verifica el contraste de los tokens; checks de accesibilidad automáticos (`enableAccessibilityChecks`) en los tests de UI.
+- Host: DNS-SD con `DnsServiceRegister` y re-registro ante cambios de red.
+- Android: selector del sistema en Android 17, `registerServiceInfoCallback` en 14 a 16, `discoverServices` + `resolveService` en 6 a 13 (con `MulticastLock` cuando corresponde).
+- **DoD:** con `Atril.App --demo` corriendo, "Buscar la notebook" en el celular encuentra la PC de Joaco y se empareja con el código.
 
-### Fase 7 — Punta a punta y endurecimiento
+### Hito 7 — Ajustes, ícono y pulido
 
-- `.github/workflows/e2e.yml` (manual): DemoServer + emulador API 37 en ubuntu con KVM y un test instrumentado que se empareja por deep link y ve tres cambios.
-- Checklists A y B de `docs/testing.md`, con resultados en el PR.
-- `/cso` sobre el repo.
-- Medición de latencia, arranque en frío y reconexión con el modo diagnóstico de la app.
-- **DoD:** checklists A y B pasadas; hallazgos de `/cso` resueltos o justificados; presupuestos medidos dentro del objetivo.
+- Ajustes: tamaño de notas, mostrar siguiente y notas, desvincular, acerca de.
+- Ícono: SVG fuente en `design/icon/atril.svg`; ícono adaptable y monocromo de Android, splash, `.ico` y variantes de la bandeja.
+- `/impeccable critique` y `polish` sobre las capturas de Roborazzi y el código Compose.
+- **DoD:** capturas actualizadas a propósito y revisadas; lo que salga de la crítica aplicado o justificado en el PR.
 
-### Fase 8 — Release v0.1.0
+### Hito 8 — Release v0.1.0
 
-- `.github/workflows/release.yml` por tag `v*`: publicación `win-x64` y `win-x86` con `vpk pack`, APK firmado, `SHA256SUMS.txt` y `gh release create --generate-notes`.
-- Keystore y secretos (ADR-0007), versión desde el tag.
-- Tag `v0.1.0` y verificación de la instalación desde los assets en la PC y en el celular.
-- README con instrucciones de instalación definitivas.
-- **DoD:** release publicado y probado. La checklist C (iglesia) la hace Joaco; lo que salga va a v0.1.1.
+- `tools/release.ps1`: versión por parámetro; APK firmado con la keystore de `%USERPROFILE%\.atril\` (se crea la primera vez); Setup.exe y portable `win-x64` y `win-x86`; `SHA256SUMS.txt`; `gh release create` con notas.
+- `/review` y `/cso` sobre el diff de la rama (subagentes), arreglos, CI verde, merge, tag `v0.1.0` y release.
+- README con las instrucciones de instalación.
+- El release sale como prerelease: el adaptador nunca corrió contra PowerPoint real. Joaco lo promueve (`gh release edit v0.1.0 --prerelease=false`) cuando `--self-test` da 0 en la notebook.
+- **DoD:** release publicado con todos los assets; el APK del release instalado en el celular y el Setup.exe x64 en la PC de Joaco.
+
+## Después del MVP
+
+- Emulador y e2e en CI (`e2e.yml`) y checklist A.
+- Release por CI (`release.yml`) con los secretos de la keystore.
+- Matriz completa de Roborazzi de `docs/testing.md`.
+- Modo diagnóstico de la app (latencia p50/p95, reloj, reconexiones).
+- Alto contraste.
+- Baseline profile.
+- TLS (ADR-0008, opción B).
+- Volver a encontrar el host por DNS-SD si cambia su IP (en Android 17, con `FLAG_USER_APPROVED_ONLY` y `checkPermissionForService`).
+- De la prueba en el S25 y en la PC de Joaco:
+  - conservar la pila de navegación si Android recrea la actividad en segundo plano (hoy vuelve al inicio);
+  - borrar la regla `AtrilTablet` al desinstalar (pide UAC; hoy queda apuntando a un programa que ya no existe).
+- De las revisiones de cierre (`/review` y `/cso`), lo que no se arregló en el MVP:
+  - la regla del firewall verificada por programa y puerto, y aviso si la red es de dominio;
+  - imágenes exportadas seguidas en memoria en lugar de `File.Exists` en cada pasada;
+  - DemoServer solo en loopback salvo con `--lan`;
+  - `AllowedHosts` con las IP propias y tope de streams por dispositivo e IP;
+  - lockfiles de NuGet, verificación de dependencias de Gradle, hashes en `pip` y firma de código del instalador;
+  - la contraseña de la keystore fuera del portapapeles (por ejemplo, un diálogo que solo ve Joaco).
+- De la revisión de ingeniería (severidad media y baja):
+  - fixtures de `busy`, `paused`, `white` y "PowerPoint sin presentación", y el `UiState` de `busy` en `docs/ux.md`;
+  - reloj del host sin el primer `state` de cada conexión, o medido con `/v1/health`;
+  - aviso a los 20 s sin bytes, antes de cortar a los 35 s;
+  - valores de enum desconocidos en el cliente y su regla en `docs/protocol.md`;
+  - `validate.py` con chequeo real de `date-time`;
+  - filtros por ruta en cada job del CI;
+  - DNS-SD con instancia estable en ASCII y el nombre en el TXT; v1 solo IPv4 en `docs/protocol.md`; un interruptor de depuración para forzar cada estrategia de descubrimiento en el S25;
+  - plan B si la cuenta de la notebook no es administradora, y reglas de firewall leídas con `INetFwPolicy2` (incluidas las de bloqueo);
+  - aviso si Windows es anterior a 1607 y la matriz de soporte de .NET 10 en Riesgos;
+  - latencia medida en la app, `reportFullyDrawn()` y el último snapshot guardado para el arranque en frío;
+  - `startedAt` guardado por presentación, para que el cronómetro no vuelva a cero si Atril se reinicia;
+  - exportaciones fallidas con backoff y abandono; IPs del QR probadas en paralelo;
+  - schemas con partes comunes (`host`, versión, `slide`); `WWW-Authenticate` en 401 y `Upgrade` en 426;
+  - tope global de intentos por código, IPv6 agrupada por /64 y conexiones por IP;
+  - confirmación "¿Conectar con {notebook}?" al abrir un deep link (sin TLS no hay integridad del host);
+  - puerto ocupado o cambiado en ajustes;
+  - antivirus que pone en cuarentena el instalador sin firma, en Riesgos y en la checklist C;
+  - `--host-id` en el DemoServer para el e2e; `/review` por hito sobre su rango de commits; fuentes de los hechos de `docs/research.md` sin link.
+- De la revisión de diseño (severidad media y baja):
+  - layout por alto además de ancho (teléfono horizontal, tablet vertical), sin nada bajo el recorte de la cámara;
+  - números siempre como posición en el show (`position` en `show.next`), "Sigue: 7 de 23";
+  - textos de clics, pantalla negra o blanca ("en el proyector"), combinaciones de estados y prioridades;
+  - mostrar y ocultar siguiente y notas como dos opciones guardadas, con sus cuatro layouts;
+  - contador más grande que el reloj y cronómetro definido (formato, ícono, se frena al terminar);
+  - pantalla encendida también en Conectando, Reconectando y Terminó; último snapshot al abrir en frío;
+  - rotación: seguir al sistema (Android 16 ignora la orientación fija en tablets) y sacar "fijar en ajustes";
+  - ventana "Conectar un dispositivo": nombre de la notebook, código que se renueva solo, estados de PowerPoint y de red, alto según el contenido para 125 % de escala, alto contraste de Windows;
+  - dispositivos vinculados contra conectados, lista con confirmación al desvincular;
+  - íconos de bandeja por forma y según el tema de la barra; menú con Ajustes, nombre visible y confirmación al salir; Regenerar deshabilitado durante el show;
+  - primer arranque con el caso "rechazó el permiso" y el aviso del firewall de Windows;
+  - TalkBack (anuncios por estado y etiquetas), textos de "Incompatible" con las versiones, diseño de Ajustes, brillo de las diapositivas, borde de diapositiva visible (`#5E5E64`), alto contraste completo, notas en Medium, contraste de los tokens contra `surface`, chip de batería baja y preparación de la tablet (No molestar, Fijar app) en la checklist C.
 
 ## Riesgos
 
 | Riesgo | Prob. | Impacto | Mitigación |
 |---|---|---|---|
-| Los eventos COM no llegan en .NET 10 con tipos embebidos | Media | Medio | Spike al inicio de la fase 3; sink propio; reconciliación a 250 ms |
+| El adaptador llega a la iglesia sin haber corrido contra PowerPoint real | Alta | Alto | Release como prerelease hasta que `--self-test` dé 0; reconciliación como fuente de verdad; logs detallados; lo que salga va a v0.1.1 |
+| Atril demora a PowerPoint (eventos sincrónicos o exportar durante el show) | Media | Alto | Sin eventos (ADR-0009); durante el show solo se exportan actual y siguiente y solo si exportar tarda menos de 250 ms |
+| Versiones reales de la tablet y la notebook desconocidas hasta la iglesia | Alta | Alto | Joaco pasa antes los datos de "Acerca de" de la tablet (Android y Google Play Services) y de la notebook (`winver`, 32 o 64 bits, versión de PowerPoint) |
 | PowerPoint de la notebook viejo o sin algunos miembros | Media | Bajo | Late binding y capacidades por sesión |
 | Windows de la notebook anterior a 1903 | Baja | Bajo | Sin DNS-SD; QR o IP |
 | Windows de 32 bits en la notebook | Media | Alto | Build `win-x86` en cada release |
 | Exportar diapositivas traba la proyección | Media | Alto | Prioridad baja, nada en los 700 ms posteriores a un cambio, pre-generación al abrir |
-| Red marcada como Pública o antivirus con firewall propio | Media | Alto | Aviso en el primer arranque y diagnóstico |
+| Antivirus con firewall propio | Media | Alto | `--diagnose` y checklist C. La red Pública ya no afecta: la regla vale en todos los perfiles para la subred local (ADR-0008) |
 | Wi-Fi con aislamiento de clientes | Baja | Alto | Diagnóstico lo detecta; usar otra red (hotspot de un celular) |
 | Selector de Android 17 con fallas en Samsung | Media | Medio | Camino del permiso `ACCESS_LOCAL_NETWORK` |
 | Escáner de QR sin descargar y sin internet en la iglesia | Media | Bajo | Descarga anticipada del módulo; código manual |
+| Sin emulador: la tablet vieja solo se prueba en Robolectric | Media | Medio | Robolectric en 24 (`minSdk`, ADR-0010), 26, 30, 34 y 37, y la tablet real en la checklist C |
+| La tablet tiene Android 6 y no puede instalar la app (`minSdk 24`) | Baja | Alto | Joaco confirma la versión antes; si es Android 6, build aparte con Compose viejo (ADR-0010) |
 | Capturas de Roborazzi distintas entre Windows y Linux | Media | Bajo | Fuente propia empaquetada; si persiste, grabarlas en CI |
 | SmartScreen al instalar sin firma | Alta | Bajo | Pasos en el README |
 | Pérdida de la keystore | Baja | Alto | Backup que hace Joaco |
-| Minutos de CI del plan gratuito | Media | Medio | Todo en ubuntu salvo el release; sin CI para docs; corridas viejas canceladas |
+| Minutos de CI del plan gratuito | Media | Medio | Todo en ubuntu; sin CI para docs; corridas viejas canceladas |
 
 ## Lo que solo puede hacer Joaco
 
-- Aceptar los pedidos de UAC (firewall, instaladores) en su PC y en la notebook.
-- Habilitar "Plataforma del hipervisor de Windows" si el emulador no arranca (requiere admin y reinicio).
-- Activar opciones de desarrollador y depuración inalámbrica en el celular y emparejarlo con `adb pair`.
+- Aceptar los pedidos de UAC y los avisos del firewall de Windows en su PC y en la notebook.
+- Emparejar el celular por depuración inalámbrica (Opciones de desarrollador → Depuración inalámbrica → "Vincular dispositivo con código de sincronización") y pasarle al agente IP, puerto y código para `adb pair`.
 - Iniciar sesión en `gh` (`gh auth login --web`) si el keyring no tiene la cuenta JoaquimColacilli.
 - Guardar en su gestor de contraseñas la keystore y su contraseña.
-- Probar en la notebook de la iglesia con el proyector y la tablet de su papá (checklist C) y pasarle al agente el informe de `--diagnose`.
-- Instalar el APK en la tablet (permitir apps de origen desconocido).
+- Pasar antes de la iglesia la versión de Android y de Google Play Services de la tablet, y de la notebook `winver`, si Windows es de 32 o 64 bits y la versión de PowerPoint.
+- Promover el release a definitivo cuando `--self-test` dé 0 en la notebook.
+- En la iglesia: correr `Atril.exe --self-test`, la checklist C con el proyector y la tablet de su papá, instalar el APK en la tablet (permitir apps de origen desconocido) y pasarle al agente los informes de `--self-test` y `--diagnose`.

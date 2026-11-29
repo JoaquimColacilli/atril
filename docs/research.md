@@ -41,7 +41,7 @@ Estrellas al 29/11/2026; solo se anotan las que se pudieron verificar.
 
 ### Windows y .NET
 
-- .NET 10 es LTS con soporte hasta el 14/11/2028 (parche 10.0.14 del 25/10/2026); .NET 8 terminó el 10/11/2026. [Política de soporte](https://dotnet.microsoft.com/platform/support/policy)
+- .NET 10 es LTS con soporte hasta el 14/11/2028 (parche 10.0.15 del 10/11/2026, SDK 10.0.404); .NET 8 terminó el 10/11/2026. [Política de soporte](https://dotnet.microsoft.com/platform/support/policy)
 - Windows 10 está fuera de soporte desde el 14/10/2025; 22H2 es su última versión. [Ciclo de vida](https://learn.microsoft.com/lifecycle/announcements/windows-10-22h2-end-of-support-update)
 - `Marshal.GetActiveObject` existe solo en .NET Framework; en .NET moderno se usa P/Invoke. [Remarks](https://learn.microsoft.com/dotnet/fundamentals/runtime-libraries/system-runtime-interopservices-marshal-getactiveobject)
 - `TypedResults.ServerSentEvents` con `SseItem<T>` es nuevo en ASP.NET Core 10. [API](https://learn.microsoft.com/dotnet/api/microsoft.aspnetcore.http.typedresults.serversentevents)
@@ -58,9 +58,11 @@ Estrellas al 29/11/2026; solo se anotan las que se pudieron verificar.
 - Hay reportes de Samsung donde la UI del permiso no aparecía; se resolvió habilitando "Dispositivos cercanos".
 - `NsdManager`: `registerServiceInfoCallback` desde Android 14; `resolveService` deprecado en API 34; `MulticastLock` necesario antes de T-extensions 7. [NsdManager](https://developer.android.com/reference/android/net/nsd/NsdManager)
 - Si el Wi-Fi no tiene internet, Android puede mandar el tráfico por datos móviles: hay que atar el cliente a la `Network` Wi-Fi.
-- AndroidX usa `minSdk 23` por defecto.
-- AGP 9 trae Kotlin integrado (KGP 2.2.10 o superior, Gradle 9.1, JDK 17 o superior).
-- Material 3 1.5.0 estable con los componentes expresivos; OkHttp 5.4.0 estable con `okhttp-sse`.
+- AndroidX usa `minSdk 23` por defecto, pero Compose del BOM 2026.11.01 (con Material 3 1.5.0) exige `minSdk 24` y `compileSdk` 37.1 o superior.
+- AGP 9 trae Kotlin integrado (KGP 2.2.10 o superior, Gradle 9.1, JDK 17 o superior). AGP 9.5.3, el último estable, soporta hasta la API 37 y exige Gradle 9.6 o superior; Gradle 9.6 depreca correr el daemon con menos de Java 21.
+- Desde la API 37 las plataformas del SDK llevan versión menor (`platforms;android-37.0`, `37.1`, `37.2`).
+- Robolectric 4.18 corre las API 24 a 37.
+- Material 3 1.5.0 estable con los componentes expresivos; OkHttp 5.5.1 estable con `okhttp-sse`.
 - El escáner de códigos de Google no pide permiso de cámara pero descarga su módulo la primera vez.
 - Atkinson Hyperlegible Next (Braille Institute, febrero de 2025, OFL-1.1, 7 pesos y variable). [Braille Institute](https://www.brailleinstitute.org/freefont/)
 

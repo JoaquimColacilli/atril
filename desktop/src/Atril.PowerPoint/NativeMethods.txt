@@ -1,0 +1,10 @@
+MsgWaitForMultipleObjectsEx
+PeekMessage
+TranslateMessage
+DispatchMessage
+CLSIDFromProgIDEx
+GetActiveObject
+CoRegisterMessageFilter
+IMessageFilter
+SERVERCALL
+PENDINGMSG

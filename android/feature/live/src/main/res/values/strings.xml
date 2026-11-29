@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_connecting">Conectando con %1$s…</string>
+    <string name="live_not_found_title">No encuentro %1$s</string>
+    <string name="live_not_found_body">Fijate que la notebook esté prendida, con Atril abierto y en la misma red Wi-Fi que esta tablet. Sigo intentando.</string>
+    <string name="live_reinstalled">Atril se reinstaló en la notebook. Volvé a conectar esta tablet.</string>
+    <string name="live_incompatible_host">Actualizá Atril en la notebook</string>
+    <string name="live_incompatible_app">Actualizá esta app</string>
+    <string name="live_unpaired">Esta tablet se desvinculó de %1$s</string>
+    <string name="live_waiting_powerpoint">Esperando PowerPoint en la notebook</string>
+    <string name="live_waiting_show">Esperando que empiece la presentación</string>
+    <string name="live_counter">Diapositiva %1$d de %2$d</string>
+    <string name="live_counter_short">%1$d de %2$d</string>
+    <plurals name="live_clicks">
+        <item quantity="one">Falta %d clic</item>
+        <item quantity="other">Faltan %d clics</item>
+    </plurals>
+    <string name="live_black">La pantalla está en negro</string>
+    <string name="live_white">La pantalla está en blanco</string>
+    <string name="live_paused">En pausa</string>
+    <string name="live_hidden">Diapositiva oculta</string>
+    <string name="live_last">Es la última diapositiva</string>
+    <string name="live_busy">PowerPoint no responde</string>
+    <string name="live_unstable">Conexión inestable</string>
+    <string name="live_ended">Terminó la presentación</string>
+    <string name="live_powerpoint_closed">Se cerró PowerPoint en la notebook</string>
+    <string name="live_reconnecting">Reconectando con la notebook…</string>
+    <string name="live_reconnecting_long">No puedo conectar con la notebook. Sigo intentando.</string>
+    <string name="live_image_pending">La imagen todavía no está lista</string>
+    <string name="live_next_number">Sigue: diapositiva %1$d</string>
+    <string name="live_slide_number">Diapositiva %1$d</string>
+    <string name="live_no_notes">Sin notas</string>
+    <string name="live_more_notes">Siguen más notas ↓</string>
+    <string name="live_label_next">SIGUE</string>
+    <string name="live_label_notes">NOTAS</string>
+    <string name="live_elapsed">Tiempo de la presentación: %1$s</string>
+    <string name="live_back_again">Tocá Atrás otra vez para salir</string>
+    <string name="live_show_controls">Mostrar los controles</string>
+    <string name="control_letter" translatable="false">A</string>
+    <string name="control_smaller">Letra −</string>
+    <string name="control_larger">Letra +</string>
+    <string name="control_next">Siguiente</string>
+    <string name="control_notes">Notas</string>
+    <string name="control_settings">Ajustes</string>
+    <string name="action_reconnect">Volver a conectar</string>
+    <string name="action_scan_qr">Escanear el código QR</string>
+    <string name="action_enter_address">Ingresar la dirección</string>
+    <string name="action_settings">Ajustes</string>
+</resources>

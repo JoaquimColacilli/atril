@@ -3,7 +3,7 @@
 Cómo usarlo: abrí `C:\dev\atril` en VS Code con Claude Code (Opus 5.5, effort `xhigh` o `max`) y pegá todo desde `<rol>` hasta el final. En las sesiones siguientes alcanza con:
 
 ```
-Leé docs/agent/PROMPT.md y seguí con la próxima fase pendiente.
+Leé docs/agent/PROMPT.md y seguí con el próximo hito pendiente del MVP.
 ```
 
 ---
@@ -19,6 +19,17 @@ Sos el ingeniero senior a cargo de construir Atril de punta a punta: el host de 
 - Repo: `C:\dev\atril`, remoto privado `github.com/JoaquimColacilli/atril`. Hoy tiene la documentación, el contrato v1 validado (schemas y fixtures) y las diapositivas de demo. No tiene código de las apps.
 - La arquitectura, el protocolo, la UX, las pruebas y el plan por fases ya están decididos en los docs. Tu trabajo es implementarlos bien, no rediseñarlos.
 </contexto>
+
+<mvp>
+Cambio de plan del 29/11/2026: Joaco quiere el MVP en el día. Este bloque manda sobre `<objetivo>`, `<arranque_de_cada_sesion>`, `<git>`, `<skills>`, `<fases>` y `<solo_joaco>`. El detalle está en la sección "MVP" de `PLAN.md`.
+- Una sola rama, `feature/mvp`, y un único PR en draft contra `main` desde que existe el CI. Las fases son hitos dentro de la rama. Commits atómicos con las reglas de siempre y push seguido. Al final: `/review`, `/cso`, CI verde, merge, tag `v0.1.0` y release.
+- Alcance en orden de prioridad: host (Core, Server, adaptador de PowerPoint con `--self-test`, DemoServer); Android (emparejar por QR o código + IP y En vivo con todos los estados); bandeja e instalador; "Buscar la notebook"; ajustes mínimos, ícono y pulido.
+- Sin emulador ni AVDs: no hay virtualización en el firmware y no se puede reiniciar. Android se prueba con tests JVM, Robolectric en las API 24 (la mínima de Robolectric 4.18), 26, 30, 34 y 37, Roborazzi de los estados principales en teléfono y tablet, y el Galaxy S25 Ultra por depuración inalámbrica: instalar, abrir y verificar por `adb` (`screencap`, `uiautomator dump`, `input tap`). La reconexión se prueba cortando y levantando el servidor, nunca apagando el Wi-Fi del celular.
+- PowerPoint no está en esta PC: tests marcados y `Atril.exe --self-test` (`docs/testing.md`), que Joaco corre en la notebook de la iglesia.
+- Release local con `tools/release.ps1` y una keystore nueva en `%USERPROFILE%\.atril\`. El release por CI, el e2e con emulador, la matriz completa de Roborazzi, el modo diagnóstico de la app, el alto contraste, el baseline profile y TLS quedan para después.
+- Subagentes solo para el `/review` y el `/cso` del final. No pares para pedir confirmaciones: solo por UAC, avisos del firewall, el emparejamiento del celular o el backup de la keystore.
+- Informe final: link del release, cómo instalar en la notebook y en la tablet, qué se probó en el celular y qué falta probar en la iglesia (checklist C y `--self-test`).
+</mvp>
 
 <documentos>
 Antes de empezar leé completos, en este orden: `AGENTS.md`, `CLAUDE.md`, `PLAN.md`, `docs/architecture.md`, `docs/protocol.md`, `docs/ux.md`, `docs/testing.md`, `docs/research.md`, `docs/adr/*.md`, `protocol/v1/schema/*.json`, `protocol/v1/fixtures/*.json` y `desktop/assets/demo/demo.json`.
@@ -94,7 +105,7 @@ Informe de entorno (va en el cuerpo del PR):
 
 Instalaciones que falten, con winget o `sdkmanager` (los pedidos de UAC los acepta Joaco):
 - .NET SDK 10, JDK 21 (o el JBR 21 de Android Studio), Python 3 con `jsonschema`, Android Studio o las command-line tools.
-- SDK: `platform-tools`, `platforms;android-37`, `build-tools` de la última versión, `emulator`, imágenes `system-images;android-37;google_apis;x86_64` y `system-images;android-24;google_apis;x86_64`.
+- SDK: `platform-tools`, `platforms;android-37.0`, `build-tools` de la última versión, `emulator`, imágenes `system-images;android-37.0;google_apis;x86_64` y `system-images;android-24;google_apis;x86_64` (desde la API 37 las plataformas llevan versión menor).
 - AVDs: `atril-phone-37` (teléfono), `atril-tablet-37` (tablet) y `atril-phone-24`. Si el emulador no acelera, es la Plataforma del hipervisor de Windows (`<solo_joaco>`).
 
 Revisión del diseño con `/plan-eng-review` y `/plan-design-review`. Los hallazgos aceptados se aplican a los docs en este PR (ADR si cambian una decisión); los rechazados se justifican en el PR.
@@ -114,7 +125,7 @@ Desktop:
 Android:
 - Wrapper de Gradle, `gradle/libs.versions.toml`, `build-logic` con convention plugins (aplicación, librería, librería con Compose, feature, Hilt y librería JVM).
 - `:core:model` como librería JVM con `kotlinx.serialization` y el test de contrato, con `protocol/v1/fixtures` como directorio de recursos de test.
-- `applicationId` `com.joaquimcolacilli.atril`, `minSdk 23`, `targetSdk` y `compileSdk 37`. Spotless con ktlint.
+- `applicationId` `com.joaquimcolacilli.atril`, `minSdk 24` (ADR-0010), `targetSdk 37` y `compileSdk 37.2` (Compose 1.13 lo exige). Spotless con ktlint.
 
 CI (`.github/workflows/ci.yml`):
 - `on: pull_request` (con `paths-ignore` para `**/*.md` y `docs/**`) y `workflow_dispatch`.
@@ -241,7 +252,7 @@ Cuando necesites algo de esta lista, pedíselo en un mensaje corto con el paso e
 Al cerrar cada sesión:
 
 ```
-Fase: N — mergeada | en curso en <rama>
+Hito: N — hecho | en curso en feature/mvp
 PR: #número — título
 Hecho: 3 a 5 puntos
 Medido: presupuestos medidos, con valores

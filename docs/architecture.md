@@ -58,8 +58,7 @@ flowchart TB
         tray[Bandeja y ventanas]
     end
     subgraph sta[Hilo PowerPoint · STA dedicado]
-        loop[Loop del actor] --> sink[Eventos COM]
-        loop --> rec[Reconciliación]
+        loop[Loop del actor] --> rec[Reconciliación]
         loop --> exp[Exportación]
     end
     subgraph pool[Thread pool]
@@ -73,7 +72,7 @@ flowchart TB
 
 - **Todo el COM vive en un solo hilo STA** (`ThreadPriority.BelowNormal`). Su loop:
   1. `MsgWaitForMultipleObjectsEx` espera a la vez el evento "hay comandos" y los mensajes de Windows, con un timeout igual al tiempo que falta para la próxima reconciliación.
-  2. Si hay mensajes, `PeekMessage`/`TranslateMessage`/`DispatchMessage` hasta vaciar la cola. Así llegan los eventos de PowerPoint y funciona el `IMessageFilter`.
+  2. Si hay mensajes, `PeekMessage`/`TranslateMessage`/`DispatchMessage` hasta vaciar la cola. Así funciona el `IMessageFilter`.
   3. Si hay comandos (prioridad de imagen, regenerar, detener), los ejecuta.
   4. Si venció el timeout, reconcilia.
 - Al arrancar el hilo se registra el `IMessageFilter` con `CoRegisterMessageFilter`: `RetryRejectedCall` reintenta cada 150 ms hasta 10 s acumulados y después cancela; el ciclo siguiente vuelve a intentar.
@@ -83,26 +82,24 @@ flowchart TB
 ### Adaptador de PowerPoint
 
 1. **Enganche.** Cada 2 s, si no hay sesión, intenta tomar la instancia abierta del ProgID `PowerPoint.Application` con P/Invoke a `ole32!CLSIDFromProgIDEx` + `oleaut32!GetActiveObject` (`Marshal.GetActiveObject` no existe en .NET moderno). Nunca crea una instancia nueva.
-2. **Eventos.** Se escuchan `SlideShowBegin`, `SlideShowNextSlide`, `SlideShowNextClick`, `SlideShowEnd`, `PresentationOpen`, `AfterPresentationOpen`, `PresentationSave` y `PresentationClose`. Un evento solo pide una reconciliación inmediata; nunca se usa el estado leído dentro del handler (`SlideShowNextSlide` ocurre antes de la transición).
-   - Primero se prueba el `+=` sobre `EApplication_Event` de la interop con tipos embebidos.
-   - Si en .NET 10 los eventos no llegan o el compilador marca APIs obsoletas, se implementa un sink propio con `IConnectionPointContainer.FindConnectionPoint` (interfaz de eventos `EApplication`) + `Advise`, con los DISPIDs leídos por reflexión desde la interop, nunca escritos de memoria.
-   - Si ninguna de las dos funciona en alguna PC, la reconciliación baja a 250 ms durante el show.
-   - El camino elegido queda en un ADR.
-3. **Reconciliación (fuente de verdad).** Cada 500 ms con un show abierto y cada 2 s sin show, lee `SlideShowWindows.Count`, `View.State`, `View.Slide.SlideIndex`, `View.CurrentShowPosition` y, si existen, `View.GetClickIndex()`/`View.GetClickCount()`. Arma el snapshot y lo publica solo si cambió. Si hay más de un show abierto, usa el último que empezó.
-4. **Metadatos por presentación** (una vez, cacheados por id): `SlideID`, oculta (`SlideShowTransition.Hidden`), notas (placeholder de cuerpo de `NotesPage`), relación de aspecto (`PageSetup`), configuración del show (`RangeType`, `StartingSlide`, `EndingSlide`, show personalizado, `LoopUntilStopped`). `ShowSequence` (en Core, puro) calcula posición, total y siguiente a partir de eso.
+2. **Eventos.** En el MVP no se escuchan (ADR-0009): PowerPoint los entrega de forma sincrónica y un hilo de Atril ocupado demoraría el clicker. `--self-test` sí los escucha y mide si llegan, para decidir después.
+3. **Reconciliación (fuente de verdad).** Cada 250 ms con un show abierto y cada 2 s sin show, lee `SlideShowWindows.Count`, `View.State`, `View.Slide.SlideIndex`, `View.CurrentShowPosition` y, si existen, `View.GetClickIndex()`/`View.GetClickCount()`. Arma el snapshot y lo publica solo si cambió. Si hay más de un show abierto, usa el último que empezó. `GetClickIndex` puede devolver valores especiales negativos: se acotan entre 0 y el total.
+4. **Metadatos por presentación** (una vez, cacheados por id): `SlideID`, oculta (`SlideShowTransition.Hidden`), notas (placeholder de cuerpo de `NotesPage`), relación de aspecto (`PageSetup`), configuración del show (`RangeType`, `StartingSlide`, `EndingSlide`, show personalizado, `LoopUntilStopped`). `ShowSequence` (en Core, puro) calcula posición, total y siguiente a partir de eso. Las notas de la actual y la siguiente se releen en cada cambio de diapositiva, por si se editaron sin guardar.
 5. **Exportación.** `Slide.Export(ruta, "PNG", 1600, alto)` a `%LocalAppData%\AtrilData\cache\slides\<presentationId>\<index>.png`, escribiendo a un temporal y moviendo.
-   - Prioridad: actual > siguiente > siguiente+1 > resto en orden del show > ocultas.
-   - Al abrir una presentación se generan todas en segundo plano.
-   - Con el show corriendo, nunca se exporta en los 700 ms posteriores a un cambio (para no competir con la transición) y el resto, que no es actual ni siguiente, espera 5 s sin cambios y sale de a una cada 1,5 s.
-6. **Id de presentación.** `p_` + 16 hex del SHA-256 de (ruta completa o nombre, lista de `SlideID`, `LastWriteTimeUtc` y tamaño del archivo si existe). Cambia si se guarda una versión nueva.
-7. **Liberación de COM.** Cada pasada usa un `ComScope` que libera con `Marshal.ReleaseComObject` todo objeto intermedio, sin cadenas de dos puntos (`app.SlideShowWindows[1].View` se hace en tres pasos). Entre pasadas solo viven la `Application` y el sink. Cerrar PowerPoint con Atril abierto no puede dejar `POWERPNT.EXE` vivo.
+   - Prioridad: actual > siguiente > resto en orden del show > ocultas.
+   - Sin show, al abrir una presentación se generan todas en segundo plano, de a una.
+   - Mientras PowerPoint exporta no atiende el clicker. Con el show abierto solo se exportan la actual y la siguiente si faltan, nunca en los 700 ms posteriores a un cambio y solo si la última exportación tardó menos de 250 ms; el resto espera a que termine el show.
+   - El log registra la duración de cada exportación; `--self-test` y `--diagnose` la informan.
+6. **Id de presentación.** `p_` + 16 hex del SHA-256 de (ruta completa o nombre, lista de `SlideID`, `LastWriteTimeUtc` y tamaño del archivo si existe, y un contador de regeneración). Cambia si se guarda una versión nueva o con "Regenerar diapositivas", así la tablet baja las imágenes nuevas aunque las viejas estén en su caché.
+7. **Liberación de COM.** Cada pasada usa un `ComScope` que libera con `Marshal.ReleaseComObject` todo objeto intermedio, sin cadenas de dos puntos (`app.SlideShowWindows[1].View` se hace en tres pasos). Entre pasadas solo vive la `Application`. Cerrar PowerPoint con Atril abierto no puede dejar `POWERPNT.EXE` vivo: si al cerrarlo con la X queda invisible y sin presentaciones porque Atril tiene una referencia, Atril la libera y pasa a `notRunning`. Nunca se engancha a una instancia invisible que no abrió él.
 8. **Miembros opcionales por late binding.** `GetClickIndex`, `GetClickCount` y cualquier miembro que no exista en todas las versiones se llaman por `IDispatch` (`dynamic` o `GetIDsOfNames` + `Invoke`), nunca por vtable. `DISP_E_UNKNOWNNAME` o `DISP_E_MEMBERNOTFOUND` apagan esa capacidad para la sesión (ej. `clicks: null`).
 9. **Ocupado.** Si el `IMessageFilter` cancela (PowerPoint con un diálogo modal, por ejemplo), el estado pasa a `busy` sin perder la última diapositiva; vuelve a `connected` con la próxima lectura exitosa.
-10. **Desenganche.** Ante `RPC_E_DISCONNECTED` (0x80010108), `RPC_S_SERVER_UNAVAILABLE` (0x800706BA) o `RPC_S_CALL_FAILED` (0x800706BE) se liberan todos los RCW y se vuelve a `notRunning`.
+10. **Desenganche.** Ante `RPC_E_DISCONNECTED` (0x80010108), `RPC_E_SERVER_DIED` (0x80010007), `RPC_E_SERVER_DIED_DNE` (0x80010012), `CO_E_OBJNOTCONNECTED` (0x800401FD), `RPC_S_SERVER_UNAVAILABLE` (0x800706BA) o `RPC_S_CALL_FAILED` (0x800706BE) se liberan todos los RCW y se vuelve a `notRunning`. Otra `COMException` se registra con su HRESULT, se conserva el último snapshot y se reintenta en la pasada siguiente.
+11. **Enganche que no llega.** Office puede registrarse en la ROT recién cuando pierde el foco, y un PowerPoint abierto como administrador no se ve desde un proceso normal. Si `POWERPNT.EXE` corre pero `GetActiveObject` falla, el log y `--diagnose` lo distinguen de "PowerPoint cerrado" y la bandeja lo avisa con el texto de `docs/ux.md`.
 
 ### Servidor
 
-- Kestrel con `ListenAnyIP(47900)` (puerto configurable). Límites acotados: 32 conexiones, cuerpo de 4 KB.
+- Kestrel con `ListenAnyIP(47900)` (puerto configurable). Límites acotados: 128 conexiones, cuerpo de 4 KB, 10 s para los encabezados y 30 s de keep-alive.
 - Endpoints, autenticación y errores según `docs/protocol.md`.
 - **SSE** con `TypedResults.ServerSentEvents` y `SseItem<string>` (el JSON se serializa antes con el contexto de source generation):
   - `event: state`, `id` = revisión, `retry: 2000` en el primero;
@@ -117,13 +114,15 @@ flowchart TB
 
 ### Integración con Windows (`Atril.App/Platform`)
 
-- **DNS-SD:** `DnsServiceConstructInstance` + `DnsServiceRegister` (P/Invoke generado con `Microsoft.Windows.CsWin32`), instancia = nombre visible, servicio `_atril._tcp.local`, TXT `v=1` e `id=h_…`. Usa el responder mDNS del propio Windows, así que no abre el puerto 5353. Se re-registra ante `NetworkChange.NetworkAddressChanged` (con 2 s de espera para agrupar cambios). Si la API no existe (Windows 10 anterior a 1903) o falla, se anota en el log, la ventana avisa "La búsqueda automática no está disponible en esta notebook: usá el código QR" y todo lo demás sigue igual.
-- **Firewall:** regla de entrada TCP 47900, solo perfil privado. Se consulta sin elevar (`netsh advfirewall firewall show rule name=Atril`) y, si falta, se crea con un único pedido de elevación (`netsh advfirewall firewall add rule …` con `Verb = "runas"`), precedido por el aviso propio de `docs/ux.md`.
-- **Categoría de red:** `INetworkListManager` (COM) para saber si la red conectada es Pública; el botón abre `ms-settings:network-status`.
+- **DNS-SD:** `DnsServiceConstructInstance` + `DnsServiceRegister` (P/Invoke generado con `Microsoft.Windows.CsWin32` con `allowMarshaling: false`, porque Windows usa el pedido de forma asíncrona y tiene que vivir en memoria nativa hasta desregistrarlo; la arquitectura de CsWin32 sale del RID del publish), instancia = nombre visible, servicio `_atril._tcp.local`, TXT `v=1` e `id=h_…`. Usa el responder mDNS del propio Windows, así que no abre el puerto 5353. Se re-registra ante `NetworkChange.NetworkAddressChanged` (con 2 s de espera para agrupar cambios). Si la API no existe (Windows 10 anterior a 1903) o falla, se anota en el log, la ventana avisa "La búsqueda automática no está disponible en esta notebook: usá el código QR" y todo lo demás sigue igual.
+- **Firewall:** regla de entrada `AtrilTablet` para `Atril.exe` y TCP 47900, en todos los perfiles pero solo desde la subred local (`remoteip=localsubnet`, ADR-0008): la iglesia no cambia la categoría de su red. El nombre no puede ser `Atril`: Windows crea sus propias reglas con el nombre del programa la primera vez que escucha. Se consulta sin elevar (`netsh advfirewall firewall show rule name=AtrilTablet`) y, si falta, se crea con un único pedido de elevación (`netsh advfirewall firewall add rule …` con `Verb = "runas"`), precedido por el aviso propio de `docs/ux.md`. Atada al ejecutable, también evita el aviso de Windows.
+- **Red:** `Get-NetConnectionProfile` (un `powershell.exe` oculto), cruzado por índice de interfaz con la IP que se anuncia primero, da el nombre de la red para la ventana y la categoría para `--diagnose`; no es un problema de la bandeja. `INetworkListManager` por late binding no sirve porque `GetAdapterId` devuelve un `GUID` que `IDispatch` no transporta. Se revisa al arrancar, al cambiar la red y cada 5 minutos, nunca durante un show.
 - **Autoarranque:** `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` apuntando al ejecutable estable que deja Velopack (no a la carpeta versionada), con `--minimized`.
 - **Instancia única:** `Mutex` `Local\Atril.Host`. Una segunda instancia avisa a la primera por un `EventWaitHandle` con nombre y se cierra; la primera abre "Conectar un dispositivo".
 - **Diagnóstico:** `Atril.exe --diagnose` y el menú "Diagnóstico…" generan `logs\diagnose-<fecha>.txt` con: versión y build de Windows y si es de 32 o 64 bits, versión y bitness de PowerPoint, versión de .NET, adaptadores e IPs, categoría de red, estado de la regla de firewall, resultado de DNS-SD, puerto libre u ocupado, duración de exportar una diapositiva (si hay una presentación abierta) y un `GET /v1/health` contra cada IP propia.
+- **Autoprueba:** `Atril.exe --self-test` corre en su propio proceso (no toma el `Mutex` de instancia única ni levanta el servidor) y usa el mismo actor STA del adaptador contra una presentación temporal armada por COM. Pasos, códigos de salida e informe en `docs/testing.md`.
 - **Velopack:** `VelopackApp.Build()` es la primera línea de `Main`; hooks de primera ejecución y desinstalación (borra `AtrilData`); actualizador apagado mientras el repo sea privado (ADR-0007).
+- **Release del MVP:** `tools/release.ps1` (en la raíz) usa `desktop/tools/pack.ps1` y el build firmado de Android, y publica con `gh release create` (ADR-0007).
 
 ### Datos en disco
 
@@ -132,7 +131,7 @@ flowchart TB
 | `%LocalAppData%\AtrilData\settings.json` | `hostId`, nombre visible, puerto, ancho de exportación, autoarranque |
 | `%LocalAppData%\AtrilData\devices.json` | Dispositivos vinculados (id, nombre, hash del token, alta, último uso) |
 | `%LocalAppData%\AtrilData\cache\slides\` | PNG por presentación; se conservan las últimas 10 presentaciones o 1 GB |
-| `%LocalAppData%\AtrilData\logs\` | Log rotativo diario (7 días) e informes de diagnóstico |
+| `%LocalAppData%\AtrilData\logs\` | Log rotativo diario (7 días) e informes de diagnóstico y de autoprueba |
 
 Fuera de la carpeta que administra Velopack, para que una actualización no borre datos. Escrituras de JSON atómicas (temporal + `File.Move` con reemplazo).
 
@@ -142,12 +141,13 @@ Fuera de la carpeta que administra Velopack, para que una actualización no borr
 |---|---|
 | Core | ninguno |
 | Server | framework ASP.NET Core |
-| PowerPoint | `Microsoft.Office.Interop.PowerPoint` (embebida), `Microsoft.Windows.CsWin32` |
+| PowerPoint | `Microsoft.Office.Interop.PowerPoint` (embebida), `Microsoft.Windows.CsWin32`, framework ASP.NET Core (solo por `ILogger`) |
 | App | `QRCoder` (`PngByteQRCode`), `Velopack`, `Serilog.Extensions.Hosting`, `Serilog.Sinks.File`, `Microsoft.Windows.CsWin32` |
 | DemoServer | `QRCoder` (`AsciiQRCode`) |
-| Tests | `xunit.v3`, `Microsoft.AspNetCore.Mvc.Testing`, `Microsoft.Extensions.TimeProvider.Testing`, `Shouldly` |
+| Tests | `xunit.v3.mtp-off` (xUnit v3 sin Microsoft.Testing.Platform, para correr con VSTest y `--filter`), `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, `Microsoft.AspNetCore.Mvc.Testing`, `Microsoft.Extensions.TimeProvider.Testing`, `Shouldly` |
+| Herramientas | `vpk` (herramienta local de .NET) |
 
-Nada más sin ADR. FluentAssertions queda afuera (licencia comercial desde la v8).
+Nada más sin ADR. FluentAssertions queda afuera (licencia comercial desde la v8). La interop de PowerPoint no trae `office.dll`: los miembros con tipos de Office (`MsoTriState`) se llaman por late binding.
 
 ## App de Android
 
@@ -183,23 +183,24 @@ flowchart TB
 | `:feature:live` | Vista "En vivo" adaptable |
 | `:feature:settings` | Tamaño de texto, mostrar siguiente/notas, orientación, alto contraste, desvincular, acerca de, modo diagnóstico |
 
-Un `feature` nunca depende de otro `feature`. Build: AGP 9 estable con Kotlin integrado, Gradle 9, JDK 21, version catalog (`gradle/libs.versions.toml`), convention plugins en `build-logic/`. `minSdk 23`, `targetSdk`/`compileSdk 37` (si el AGP estable no soporta 37, 36 y se anota en el PR).
+Un `feature` nunca depende de otro `feature`. Build: AGP 9 estable con Kotlin integrado, Gradle 9, JDK 21, version catalog (`gradle/libs.versions.toml`), convention plugins en `build-logic/`. `minSdk 24` (ADR-0010), `targetSdk 37` y `compileSdk` 37.2 (Compose 1.13 exige 37.1 o superior).
 
-Dependencias: Compose BOM, Material 3 (1.5+), `material3-adaptive`, Navigation 3, Lifecycle, Hilt + KSP, `kotlinx-serialization-json`, coroutines, OkHttp 5 + `okhttp-sse`, Coil 3 + `coil-network-okhttp`, DataStore, `play-services-code-scanner`. Tests: JUnit 4, Robolectric, Roborazzi, Turbine, `mockwebserver3`, Compose UI Test. Formato: Spotless + ktlint. Nada más sin ADR.
+Dependencias: Compose BOM, Material 3 (1.5+), `material3-adaptive`, Navigation 3 (con `lifecycle-viewmodel-navigation3`), Lifecycle, Activity Compose, Core KTX y `core-splashscreen`, Hilt + KSP (con `hilt-lifecycle-viewmodel-compose`), `kotlinx-serialization-json`, coroutines, OkHttp 5 + `okhttp-sse`, Coil 3 + `coil-network-okhttp`, DataStore, `play-services-code-scanner`. Tests: JUnit 4, Robolectric, Roborazzi (con `roborazzi-compose` y `roborazzi-junit-rule`), Turbine, `mockwebserver3`, `kotlinx-coroutines-test`, Compose UI Test. Formato: Spotless + ktlint. Nada más sin ADR. Las fechas usan `kotlin.time.Instant`: `java.time` no existe antes de la API 26.
 
 ### Red
 
 - Tres clientes OkHttp que comparten pool y dispatcher: API (conexión 3 s, lectura 10 s), SSE (lectura 35 s: si en 35 s no llega ni un byte, la conexión se da por muerta) e imágenes (para Coil).
 - Los tres usan el `socketFactory` de la `Network` Wi-Fi por la que se resolvió el host, para no salir por datos móviles cuando el Wi-Fi de la iglesia no tiene internet.
+- Cuando el Wi-Fi vuelve, Android crea una `Network` nueva y los clientes atados a la vieja fallan para siempre. Un `NetworkCallback` sigue la `Network` Wi-Fi vigente: si cambia, los clientes se reconstruyen sobre la nueva y el backoff de reconexión vuelve a empezar.
 - Interceptores: `Authorization`, `X-Atril-Protocol: 1`, y uno que rechaza destinos que no sean IP privada o link-local.
 - `network_security_config` con tráfico en claro permitido en `base-config` (no se pueden declarar rangos de IP), justificado en ADR-0008.
-- Coil 3 con caché de disco cuya clave es `hostId + ruta`, no la URL con IP, así sobrevive a cambios de DHCP. Precarga la siguiente y la siguiente+1.
+- Coil 3 con caché de disco cuya clave es `hostId + ruta`, no la URL con IP, así sobrevive a cambios de DHCP. Precarga la siguiente (el snapshot no trae la que viene después).
 
 ### Descubrimiento
 
 | Android | Camino |
 |---|---|
-| 17+ (API 37) | Selector del sistema con `DiscoveryRequest` + `FLAG_SHOW_PICKER` (no pide permiso); después `FLAG_USER_APPROVED_ONLY` y `checkPermissionForService` para volver a encontrar el mismo host |
+| 17+ (API 37) | Selector del sistema con `DiscoveryRequest` + `FLAG_SHOW_PICKER` (no pide permiso). El host elegido queda marcado como aprobado y la app no pide `ACCESS_LOCAL_NETWORK` para él. Volver a encontrarlo si cambia la IP (`FLAG_USER_APPROVED_ONLY` y `checkPermissionForService`) queda para después del MVP |
 | 14 a 16 | `discoverServices` + `registerServiceInfoCallback` |
 | 6 a 13 | `discoverServices` + `resolveService` encolado (una resolución por vez), `MulticastLock` si las T-extensions son menores a 7 |
 | Todas | QR o IP manual; en Android 17 ese camino pide `ACCESS_LOCAL_NETWORK` con la pantalla previa de `docs/ux.md` |
@@ -246,8 +247,7 @@ sequenceDiagram
     participant K as Kestrel
     participant A as App Android
     C->>P: Av Pág
-    P-->>S: SlideShowNextSlide
-    S->>P: reconciliación (lee el estado real)
+    S->>P: reconciliación cada 250 ms (lee el estado real)
     S->>K: snapshot revision 43
     K-->>A: event: state (≈ 1 KB)
     A->>A: muestra la imagen cacheada y precarga la siguiente
@@ -274,11 +274,12 @@ sequenceDiagram
 |---|---|
 | PowerPoint cerrado | `powerPoint: notRunning`; la app muestra "Esperando PowerPoint en la notebook" |
 | PowerPoint con un diálogo abierto | `busy`; la app mantiene la última diapositiva |
-| Evento perdido | La reconciliación lo corrige en ≤ 500 ms |
+| Cambio de diapositiva | La reconciliación lo ve en ≤ 250 ms (no hay eventos en el MVP) |
+| PowerPoint abierto pero fuera de la ROT o como administrador | El log y `--diagnose` lo distinguen y la bandeja lo avisa |
 | Imagen no generada | `image: null`; la app muestra el esqueleto con el número y las notas |
 | Host reiniciado | Nueva sesión; la app reemplaza el estado al ver una `revision` menor |
 | Token revocado | `401`; la app vuelve a la pantalla de conexión |
 | Multicast bloqueado o DNS-SD no disponible | QR o IP manual |
-| Red marcada como Pública en Windows | El host avisa y ofrece abrir la configuración de red |
+| Red marcada como Pública en Windows | Funciona igual: la regla vale en todos los perfiles para la subred local; la categoría queda en `--diagnose` |
 | Antivirus con firewall propio | El diagnóstico lo detecta (`/v1/health` local responde, desde la tablet no); el doc de pruebas explica cómo abrir el puerto |
 | Wi-Fi con aislamiento de clientes | Ningún dispositivo llega al host; el diagnóstico de la app lo distingue de "host apagado" y sugiere usar otra red (por ejemplo, el hotspot de un celular) |

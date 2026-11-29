@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Atril.Core/Atril.Core.csproj" />
+    <Project Path="src/Atril.Server/Atril.Server.csproj" />
+    <Project Path="src/Atril.PowerPoint/Atril.PowerPoint.csproj" />
+    <Project Path="src/Atril.Fakes/Atril.Fakes.csproj" />
+    <Project Path="src/Atril.App/Atril.App.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Atril.DemoServer/Atril.DemoServer.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Atril.Core.Tests/Atril.Core.Tests.csproj" />
+    <Project Path="tests/Atril.Server.Tests/Atril.Server.Tests.csproj" />
+    <Project Path="tests/Atril.PowerPoint.Tests/Atril.PowerPoint.Tests.csproj" />
+  </Folder>
+</Solution>
