@@ -48,6 +48,7 @@ if (-not (Test-Path $keystore)) {
     ConvertTo-SecureString $env:ATRIL_KEYSTORE_PASSWORD -AsPlainText -Force | ConvertFrom-SecureString |
         Set-Content -Path $passwordFile -Encoding ascii
     Set-Clipboard -Value $env:ATRIL_KEYSTORE_PASSWORD
+    Remove-Item Env:ATRIL_KEYSTORE_PASSWORD
     Write-Host "Keystore creada en $keystore. La contraseña quedó en el portapapeles: guardala junto con una copia de la keystore antes de seguir."
 }
 
@@ -69,6 +70,7 @@ try {
     }
     finally {
         Pop-Location
+        Remove-Item Env:ATRIL_KEYSTORE_PASSWORD, Env:ATRIL_KEYSTORE, Env:ATRIL_KEY_ALIAS -ErrorAction SilentlyContinue
     }
 
     $apk = Join-Path $output "atril-$Version.apk"
