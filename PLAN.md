@@ -47,9 +47,10 @@ Pedido de Joaco después de probar con PowerPoint real: ver lado a lado lo que s
 |---|---|
 | Contrato (`show.current.screen`, `/v1/live`) y host (captura, eventos en STA propio, autoprueba) | hecho |
 | App: "EN PANTALLA" y "COMPLETA" lado a lado, siguiente y notas abajo | hecho |
-| Autoprueba en la ThinkPad con PowerPoint (captura, latencia, CPU) | pendiente |
-| Celular por adb | pendiente |
-| `/review`, merge y release v0.1.1 (prerelease) | pendiente |
+| Celular por adb (APK firmado, vertical, horizontal y host 0.1.0) | hecho |
+| Desvincular visible: en la app ("Conectando…" y "No encuentro…") y en la ventana de Windows | hecho |
+| Merge y release v0.1.1 (prerelease) | hecho |
+| Autoprueba en la ThinkPad y `/review` | no se corrieron: Joaco pidió cerrar sin más pruebas; quedan para la próxima versión |
 
 ## Alcance de v1
 

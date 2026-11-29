@@ -115,8 +115,8 @@ Tablet en vertical: como el teléfono. Teléfono en horizontal: como la tablet, 
 
 | Estado (`UiState`) | Qué se ve | Texto |
 |---|---|---|
-| `Connecting` (de 0 a 15 s) | Logo chico + nombre de la notebook | "Conectando con {notebook}…" |
-| `NotFound` (desde los 15 s; sigue intentando) | Punto `danger` y los botones "Escanear el código QR", "Ingresar la dirección" y "Ajustes" | "No encuentro {notebook}" / "Fijate que la notebook esté prendida, con Atril abierto y en la misma red Wi-Fi que esta tablet. Sigo intentando." |
+| `Connecting` (de 0 a 15 s) | Logo chico + nombre de la notebook y el botón "Desvincular" | "Conectando con {notebook}…" |
+| `NotFound` (desde los 15 s; sigue intentando) | Punto `danger` y los botones "Escanear el código QR", "Ingresar la dirección", "Desvincular" (olvida la notebook y vuelve a la bienvenida para vincular otra) y "Ajustes" | "No encuentro {notebook}" / "Fijate que la notebook esté prendida, con Atril abierto y en la misma red Wi-Fi que esta tablet. Sigo intentando." |
 | `HostReinstalled` (en la dirección guardada responde otro `host.id`) | Pantalla de aviso con "Volver a conectar" | "Atril se reinstaló en la notebook. Volvé a conectar esta tablet." |
 | `WaitingForPowerPoint` | El glifo de Atril en grande | "Esperando PowerPoint en la notebook" |
 | `WaitingForShow` (presentación que todavía no tuvo show) | Título de la presentación si hay | "Esperando que empiece la presentación" |
@@ -257,6 +257,7 @@ El tamaño efectivo de las notas (ajuste propio × escala de fuente del sistema)
 
 - Si la tablet no puede conectarse, el motivo reemplaza al QR, con su botón cuando hay algo para hacer ("Pedir permiso de nuevo").
 - Mientras faltan imágenes, en `warning`: "Faltan {n} imágenes: esperá antes de empezar la presentación".
+- Debajo de "{n} dispositivos vinculados", uno por línea: "{nombre} · Desvincular". Desvincular corta su conexión al instante y la tablet pasa a "Esta tablet se desvinculó de {notebook}".
 - Tema claro consistente en Windows 10 y 11 (Segoe UI Variable si existe, si no Segoe UI). No depende del modo oscuro de WinForms, que solo funciona en Windows 11.
 
 | Token (Windows) | Valor | Uso | Contraste sobre blanco |
