@@ -58,7 +58,7 @@ Estrellas al 29/11/2026; solo se anotan las que se pudieron verificar.
 - Hay reportes de Samsung donde la UI del permiso no aparecía; se resolvió habilitando "Dispositivos cercanos".
 - `NsdManager`: `registerServiceInfoCallback` desde Android 14; `resolveService` deprecado en API 34; `MulticastLock` necesario antes de T-extensions 7. [NsdManager](https://developer.android.com/reference/android/net/nsd/NsdManager)
 - Si el Wi-Fi no tiene internet, Android puede mandar el tráfico por datos móviles: hay que atar el cliente a la `Network` Wi-Fi.
-- AndroidX usa `minSdk 23` por defecto.
+- AndroidX usa `minSdk 23` por defecto, pero Compose del BOM 2026.11.01 (con Material 3 1.5.0) exige `minSdk 24` y `compileSdk` 37.1 o superior.
 - AGP 9 trae Kotlin integrado (KGP 2.2.10 o superior, Gradle 9.1, JDK 17 o superior). AGP 9.5.3, el último estable, soporta hasta la API 37 y exige Gradle 9.6 o superior; Gradle 9.6 depreca correr el daemon con menos de Java 21.
 - Desde la API 37 las plataformas del SDK llevan versión menor (`platforms;android-37.0`, `37.1`, `37.2`).
 - Robolectric 4.18 corre las API 24 a 37.

@@ -33,7 +33,7 @@ Kotlin + Jetpack Compose + Material 3, arquitectura de capas con flujo unidirecc
 **Pros:** sin instalación. **Contras:** sobre `http://` en LAN no hay Wake Lock (exige contexto seguro), no hay descubrimiento, no hay modo inmersivo confiable.
 
 ## Consecuencias
-- `minSdk 23` (default de AndroidX) para cubrir la tablet vieja; `targetSdk 37`.
+- `minSdk 23` (default de AndroidX) para cubrir la tablet vieja; `targetSdk 37`. Reemplazado por `minSdk 24` en ADR-0010.
 - Una web viewer queda como posible v2 para iPad u otros dispositivos.
 
 ## Referencias

@@ -125,7 +125,7 @@ Desktop:
 Android:
 - Wrapper de Gradle, `gradle/libs.versions.toml`, `build-logic` con convention plugins (aplicación, librería, librería con Compose, feature, Hilt y librería JVM).
 - `:core:model` como librería JVM con `kotlinx.serialization` y el test de contrato, con `protocol/v1/fixtures` como directorio de recursos de test.
-- `applicationId` `com.joaquimcolacilli.atril`, `minSdk 23`, `targetSdk` y `compileSdk 37`. Spotless con ktlint.
+- `applicationId` `com.joaquimcolacilli.atril`, `minSdk 24` (ADR-0010), `targetSdk 37` y `compileSdk 37.2` (Compose 1.13 lo exige). Spotless con ktlint.
 
 CI (`.github/workflows/ci.yml`):
 - `on: pull_request` (con `paths-ignore` para `**/*.md` y `docs/**`) y `workflow_dispatch`.

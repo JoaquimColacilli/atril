@@ -3,7 +3,7 @@
 Atril muestra en una tablet Android lo que PowerPoint está proyectando: la diapositiva actual, la que sigue y las notas. Está pensado para que quien predica no tenga que darse vuelta para mirar la pantalla.
 
 - **En la notebook** (Windows 10 u 11): Atril vive en la bandeja del sistema, se engancha al PowerPoint abierto y publica el estado en la red local. No captura la pantalla ni toca la proyección.
-- **En la tablet o el celular** (Android 6 o superior): la app encuentra la notebook, se empareja con un código y muestra la presentación en vivo.
+- **En la tablet o el celular** (Android 7 o superior): la app encuentra la notebook, se empareja con un código y muestra la presentación en vivo.
 
 > Estado: en desarrollo. Avance en [PLAN.md](PLAN.md).
 
