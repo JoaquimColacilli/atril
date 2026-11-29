@@ -687,12 +687,15 @@ private fun NextSlide(
 ) {
     when (next) {
         NextContent.Last -> {
-            Text(
-                stringResource(R.string.live_last),
-                style = metrics.chip,
-                color = AtrilTheme.colors.textPrimary,
-                modifier = modifier,
-            )
+            SlideFrame(metrics, modifier.aspectRatio(aspectRatio)) {
+                Text(
+                    stringResource(R.string.live_last),
+                    style = if (metrics == LiveMetrics.Tablet) metrics.notice else metrics.chip,
+                    color = AtrilTheme.colors.textPrimary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.align(Alignment.Center).padding(12.dp),
+                )
+            }
         }
 
         is NextContent.Slide -> {
@@ -725,8 +728,8 @@ private fun NextRow(
 ) {
     val next = slide.next
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        NextSlide(next, slide.aspectRatio, source, metrics, Modifier.fillMaxWidth(NEXT_THUMB_FRACTION))
         if (next is NextContent.Slide) {
-            NextSlide(next, slide.aspectRatio, source, metrics, Modifier.fillMaxWidth(NEXT_THUMB_FRACTION))
             Spacer(Modifier.width(12.dp))
             Column {
                 SectionLabel(R.string.live_label_next, metrics)
@@ -737,8 +740,6 @@ private fun NextRow(
                     color = AtrilTheme.colors.textPrimary,
                 )
             }
-        } else {
-            Text(stringResource(R.string.live_last), style = metrics.chip, color = AtrilTheme.colors.textPrimary)
         }
     }
 }
