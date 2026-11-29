@@ -191,7 +191,7 @@ class LiveScreenshotTest {
         const val WALL_NOW = 1_795_977_735_000L
         val HOST = PairedHost("h_3c9e1f0a7b2d4e68", "Notebook Iglesia", listOf("192.168.0.23"), 47900, "atk_token")
 
-        val NoActions = LiveActions({}, {}, {}, {}, { _, _ -> }, {}, {})
+        val NoActions = LiveActions({}, {}, {}, {}, { _, _ -> }, {}, {}, {})
 
         fun demoImages(index: Int): SlideImages =
             SlideImages(

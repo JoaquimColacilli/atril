@@ -92,6 +92,7 @@ data class LiveActions(
     val onNotesSize: (LiveMetrics, Int) -> Unit,
     val onToggleNext: () -> Unit,
     val onToggleNotes: () -> Unit,
+    val onUnpair: () -> Unit,
 )
 
 @Immutable
@@ -128,7 +129,13 @@ fun LiveScreen(
                 MessageScreen(
                     title = stringResource(R.string.live_connecting, state.hostName),
                     top = { AtrilGlyph(size = 48.dp) },
-                )
+                ) {
+                    AtrilSecondaryButton(
+                        stringResource(R.string.live_unpair),
+                        actions.onUnpair,
+                        Modifier.fillMaxWidth(),
+                    )
+                }
             }
 
             is LiveUiState.NotFound -> {
@@ -145,6 +152,11 @@ fun LiveScreen(
                     AtrilSecondaryButton(
                         stringResource(R.string.action_enter_address),
                         actions.onEnterAddress,
+                        Modifier.fillMaxWidth(),
+                    )
+                    AtrilSecondaryButton(
+                        stringResource(R.string.live_unpair),
+                        actions.onUnpair,
                         Modifier.fillMaxWidth(),
                     )
                     AtrilSecondaryButton(

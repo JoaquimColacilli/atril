@@ -3,16 +3,21 @@ package com.joaquimcolacilli.atril.feature.live
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.joaquimcolacilli.atril.core.data.HostStore
 import com.joaquimcolacilli.atril.core.data.LiveSettings
+import com.joaquimcolacilli.atril.core.data.PairingRepository
 import com.joaquimcolacilli.atril.core.data.SessionRepository
 import com.joaquimcolacilli.atril.core.data.SettingsStore
+import com.joaquimcolacilli.atril.core.data.di.ApplicationScope
 import com.joaquimcolacilli.atril.core.designsystem.LiveMetrics
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -24,6 +29,9 @@ class LiveViewModel
     constructor(
         private val sessions: SessionRepository,
         private val settingsStore: SettingsStore,
+        private val hosts: HostStore,
+        private val pairing: PairingRepository,
+        @param:ApplicationScope private val applicationScope: CoroutineScope,
     ) : ViewModel() {
         private val reducer = LiveReducer()
 
@@ -68,6 +76,14 @@ class LiveViewModel
 
         fun reconnect() {
             viewModelScope.launch { sessions.forget() }
+        }
+
+        fun unpair() {
+            applicationScope.launch {
+                val host = hosts.host.first() ?: return@launch
+                sessions.forget()
+                pairing.unpair(host)
+            }
         }
 
         private companion object {

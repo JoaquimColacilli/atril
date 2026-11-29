@@ -59,6 +59,7 @@ fun LiveRoute(
                 onNotesSize = viewModel::changeNotesSize,
                 onToggleNext = viewModel::toggleNext,
                 onToggleNotes = viewModel::toggleNotes,
+                onUnpair = viewModel::unpair,
             )
         }
     Box(Modifier.fillMaxSize()) {
