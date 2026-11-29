@@ -302,10 +302,6 @@ fun pairingErrorText(state: PairingUiState.Failed): String =
         PairingError.Failed -> {
             stringResource(R.string.error_failed)
         }
-
-        PairingError.ForeignQr -> {
-            stringResource(R.string.error_foreign_qr)
-        }
     }
 
 @Composable

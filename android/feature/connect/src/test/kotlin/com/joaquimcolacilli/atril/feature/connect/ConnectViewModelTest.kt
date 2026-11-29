@@ -10,6 +10,7 @@ import com.joaquimcolacilli.atril.core.model.HostInfo
 import com.joaquimcolacilli.atril.core.model.PairRequest
 import com.joaquimcolacilli.atril.core.model.PairResponse
 import com.joaquimcolacilli.atril.core.model.PairingInfo
+import com.joaquimcolacilli.atril.core.model.PairingLink
 import com.joaquimcolacilli.atril.core.network.ApiResult
 import com.joaquimcolacilli.atril.core.network.Endpoint
 import com.joaquimcolacilli.atril.core.network.ProblemType
@@ -49,23 +50,13 @@ class ConnectViewModelTest {
             val answer = CompletableDeferred<ApiResult<PairResponse>>()
             val viewModel = viewModel(FakeGateway(pairAnswer = answer))
 
-            viewModel.scanned(LINK)
+            viewModel.pair(requireNotNull(PairingLink.parse(LINK)))
             advanceUntilIdle()
             assertEquals(PairingUiState.Pairing("Notebook Iglesia"), viewModel.state.value)
 
             answer.complete(ApiResult.Success(PairResponse("atk_token", HOST_INFO)))
             advanceUntilIdle()
             assertEquals(PairingUiState.Paired("Notebook Iglesia"), viewModel.state.value)
-        }
-
-    @Test
-    fun aQrThatIsNotFromAtrilIsRejected() =
-        runTest(main.dispatcher) {
-            val viewModel = viewModel(FakeGateway())
-
-            viewModel.scanned("https://example.com/pair?code=123456")
-
-            assertEquals(PairingUiState.Failed(PairingError.ForeignQr), viewModel.state.value)
         }
 
     @Test
@@ -91,17 +82,6 @@ class ConnectViewModelTest {
 
                 assertEquals(answer.toString(), expected, viewModel.state.value)
             }
-        }
-
-    @Test
-    fun dismissingAnErrorGoesBackToIdle() =
-        runTest(main.dispatcher) {
-            val viewModel = viewModel(FakeGateway())
-            viewModel.scanned("nope")
-
-            viewModel.dismiss()
-
-            assertEquals(PairingUiState.Idle, viewModel.state.value)
         }
 
     private fun viewModel(gateway: FakeGateway): ConnectViewModel =

@@ -40,7 +40,6 @@ enum class PairingError {
     ForbiddenNetwork,
     Incompatible,
     Failed,
-    ForeignQr,
 }
 
 @HiltViewModel
@@ -51,15 +50,6 @@ class ConnectViewModel
     ) : ViewModel() {
         private val mutableState = MutableStateFlow<PairingUiState>(PairingUiState.Idle)
         val state: StateFlow<PairingUiState> = mutableState.asStateFlow()
-
-        fun scanned(raw: String?) {
-            val link = raw?.let(PairingLink::parse)
-            if (link == null) {
-                mutableState.value = PairingUiState.Failed(PairingError.ForeignQr)
-            } else {
-                pair(link)
-            }
-        }
 
         fun pair(link: PairingLink) {
             start(link.name) { pairing.pair(link) }
@@ -76,10 +66,6 @@ class ConnectViewModel
                 return
             }
             start(null) { pairing.pair(parsed, code, pickerApproved) }
-        }
-
-        fun dismiss() {
-            if (mutableState.value !is PairingUiState.Pairing) mutableState.value = PairingUiState.Idle
         }
 
         private fun start(
