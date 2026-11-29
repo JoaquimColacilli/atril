@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Atril.Core.Devices;
 
 namespace Atril.Server.Streaming;
@@ -6,7 +5,8 @@ namespace Atril.Server.Streaming;
 public sealed class ConnectionTracker : IDisposable
 {
     private readonly IDeviceRegistry _devices;
-    private readonly ConcurrentDictionary<string, ConcurrentDictionary<Guid, CancellationTokenSource>> _streams = new(StringComparer.Ordinal);
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, Dictionary<Guid, CancellationTokenSource>> _streams = new(StringComparer.Ordinal);
 
     public ConnectionTracker(IDeviceRegistry devices)
     {
@@ -15,9 +15,16 @@ public sealed class ConnectionTracker : IDisposable
         _devices.Removed += Disconnect;
     }
 
-    public event Action? Changed;
-
-    public int ConnectedDevices => _streams.Count(pair => !pair.Value.IsEmpty);
+    public int ConnectedDevices
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _streams.Count;
+            }
+        }
+    }
 
     public void Dispose() => _devices.Removed -= Disconnect;
 
@@ -25,33 +32,43 @@ public sealed class ConnectionTracker : IDisposable
     {
         var source = CancellationTokenSource.CreateLinkedTokenSource(requestAborted);
         var id = Guid.NewGuid();
-        _streams.GetOrAdd(deviceId, _ => new ConcurrentDictionary<Guid, CancellationTokenSource>()).TryAdd(id, source);
-        Changed?.Invoke();
+        lock (_gate)
+        {
+            if (!_streams.TryGetValue(deviceId, out var streams))
+            {
+                streams = [];
+                _streams[deviceId] = streams;
+            }
+
+            streams[id] = source;
+        }
+
         return new StreamLease(() => Close(deviceId, id), source.Token);
     }
 
     private void Close(string deviceId, Guid id)
     {
-        if (_streams.TryGetValue(deviceId, out var streams) && streams.TryRemove(id, out var source))
+        CancellationTokenSource? source = null;
+        lock (_gate)
         {
-            source.Dispose();
-            if (streams.IsEmpty)
+            if (_streams.TryGetValue(deviceId, out var streams) && streams.Remove(id, out source) && streams.Count == 0)
             {
-                _streams.TryRemove(new KeyValuePair<string, ConcurrentDictionary<Guid, CancellationTokenSource>>(deviceId, streams));
+                _streams.Remove(deviceId);
             }
-
-            Changed?.Invoke();
         }
+
+        source?.Dispose();
     }
 
     private void Disconnect(string deviceId)
     {
-        if (!_streams.TryGetValue(deviceId, out var streams))
+        CancellationTokenSource[] sources;
+        lock (_gate)
         {
-            return;
+            sources = _streams.TryGetValue(deviceId, out var streams) ? [.. streams.Values] : [];
         }
 
-        foreach (var source in streams.Values)
+        foreach (var source in sources)
         {
             try
             {
