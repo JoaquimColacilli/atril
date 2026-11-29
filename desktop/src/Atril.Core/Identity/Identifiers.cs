@@ -16,6 +16,11 @@ public static class HostId
     public static string Create() => "h_" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
 }
 
+public static class CaptureId
+{
+    public static string Create() => "c_" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+}
+
 public static class PresentationId
 {
     public static string Compute(PresentationFingerprint fingerprint)
