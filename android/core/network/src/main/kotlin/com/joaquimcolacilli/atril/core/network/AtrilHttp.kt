@@ -47,6 +47,8 @@ object AtrilHttp {
                 .Builder()
                 .connectionPool(pool)
                 .dispatcher(dispatcher)
+                .followRedirects(false)
+                .followSslRedirects(false)
                 .addInterceptor(LocalOnlyInterceptor)
                 .addInterceptor(ProtocolInterceptor)
                 .connectTimeout(CONNECT_SECONDS, TimeUnit.SECONDS)
