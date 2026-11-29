@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory = $true)]
     [ValidatePattern('^\d+\.\d+\.\d+$')]
     [string]$Version,
@@ -124,8 +124,8 @@ Falta probar en la iglesia con PowerPoint real: la checklist C de ``docs/testing
             Invoke-Checked 'git push del tag' { git -C $root push origin $tag }
         }
         $assets = @($files | ForEach-Object { $_.FullName }) + $sumsFile
-        gh release view $tag *> $null
-        if ($LASTEXITCODE -eq 0) {
+        $published = @(Invoke-Checked 'gh release list' { gh release list --limit 100 --json tagName --jq '.[].tagName' })
+        if ($published -contains $tag) {
             Invoke-Checked 'gh release upload' { gh release upload $tag @assets --clobber }
         }
         else {
