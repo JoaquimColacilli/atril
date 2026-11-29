@@ -36,7 +36,7 @@ El agente actualiza esta tabla a medida que avanza.
 | 4 | Android: emparejamiento y En vivo | hecho (falta probarlo en el S25) |
 | 5 | Bandeja, diagnóstico e instalador | hecho |
 | 6 | Buscar la notebook | hecho (falta probar el selector de Android 17 en un dispositivo) |
-| 7 | Ajustes, ícono y pulido | pendiente |
+| 7 | Ajustes, ícono y pulido | hecho |
 | 8 | Release v0.1.0 | pendiente |
 
 ## Alcance de v1
