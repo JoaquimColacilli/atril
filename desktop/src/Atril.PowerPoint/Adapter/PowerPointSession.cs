@@ -207,6 +207,12 @@ internal sealed class PowerPointSession : IDisposable
         {
             var slide = scope.Track(view.Slide);
             current = slide.SlideIndex;
+            if (model.Slide(current) is { } known && known.Meta.SlideId != slide.SlideID)
+            {
+                _modelKey = null;
+                model = EnsureModel(scope, presentation);
+            }
+
             clicks = ReadClicks(view);
         }
 
