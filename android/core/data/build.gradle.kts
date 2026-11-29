@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.atril.android.library)
     alias(libs.plugins.atril.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -9,6 +10,8 @@ android {
 
 dependencies {
     api(project(":core:model"))
-    implementation(project(":core:network"))
+    api(project(":core:network"))
     implementation(project(":core:discovery"))
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.kotlinx.coroutines.android)
 }
