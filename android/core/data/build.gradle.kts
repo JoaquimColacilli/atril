@@ -11,7 +11,7 @@ android {
 dependencies {
     api(project(":core:model"))
     api(project(":core:network"))
-    implementation(project(":core:discovery"))
+    api(project(":core:discovery"))
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
 }

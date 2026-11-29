@@ -63,11 +63,12 @@ class PairingRepository(
     suspend fun pair(
         address: HostAddress,
         code: String,
+        pickerApproved: Boolean = false,
     ): PairingResult {
         val api = gateway()
         val endpoint = Endpoint(address.ip, address.port)
         return when (val hello = withTimeoutOrNull(HELLO_TIMEOUT_MILLIS) { api.hello(endpoint) }) {
-            is ApiResult.Success -> pair(api, endpoint, code, listOf(address.ip))
+            is ApiResult.Success -> pair(api, endpoint, code, listOf(address.ip), pickerApproved)
             is ApiResult.Failure -> mapFailure(hello)
             else -> PairingResult.Unreachable
         }
@@ -86,6 +87,7 @@ class PairingRepository(
         endpoint: Endpoint,
         code: String,
         addresses: List<String>,
+        pickerApproved: Boolean = false,
     ): PairingResult =
         when (val result = api.pair(endpoint, PairRequest(code, device()))) {
             is ApiResult.Success -> {
@@ -96,6 +98,7 @@ class PairingRepository(
                         addresses,
                         endpoint.port,
                         result.value.token,
+                        pickerApproved = pickerApproved,
                     )
                 store.save(host)
                 PairingResult.Paired(host)

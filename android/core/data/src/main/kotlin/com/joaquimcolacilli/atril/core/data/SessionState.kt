@@ -16,6 +16,7 @@ data class PairedHost(
     val port: Int,
     val token: String,
     val revoked: Boolean = false,
+    val pickerApproved: Boolean = false,
 )
 
 sealed interface SessionState {

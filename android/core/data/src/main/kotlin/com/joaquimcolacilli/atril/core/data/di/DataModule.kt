@@ -16,6 +16,7 @@ import com.joaquimcolacilli.atril.core.data.NetworkPairingGateway
 import com.joaquimcolacilli.atril.core.data.PairingRepository
 import com.joaquimcolacilli.atril.core.data.SessionRepository
 import com.joaquimcolacilli.atril.core.data.SettingsStore
+import com.joaquimcolacilli.atril.core.discovery.HostDiscovery
 import com.joaquimcolacilli.atril.core.network.WifiNetworkMonitor
 import dagger.Module
 import dagger.Provides
@@ -63,6 +64,12 @@ object DataModule {
     @Provides
     @Singleton
     fun hostStore(dataStore: DataStore<Preferences>): HostStore = DataStoreHostStore(dataStore)
+
+    @Provides
+    @Singleton
+    fun hostDiscovery(
+        @ApplicationContext context: Context,
+    ): HostDiscovery = HostDiscovery(context)
 
     @Provides
     @Singleton
