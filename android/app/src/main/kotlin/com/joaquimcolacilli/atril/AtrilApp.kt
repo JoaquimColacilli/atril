@@ -68,6 +68,7 @@ sealed interface Screen : NavKey {
     data class Permission(
         val then: AfterPermission,
         val link: String? = null,
+        val external: Boolean = false,
     ) : Screen
 
     @Serializable
@@ -144,7 +145,10 @@ fun AtrilApp(
         }
     }
 
-    fun openPairing(raw: String) {
+    fun openPairing(
+        raw: String,
+        external: Boolean = false,
+    ) {
         val parsed = PairingLink.parse(raw)
         if (parsed == null) {
             showMessage(WelcomeMessage.ForeignQr)
@@ -153,8 +157,8 @@ fun AtrilApp(
         welcomeMessage = null
         val current = pairedHost
         when {
-            LocalNetworkAccess.isMissing(context) -> push(Screen.Permission(AfterPermission.Pair, raw))
-            current != null && !current.revoked && current.id != parsed.hostId -> replaceWith = raw
+            LocalNetworkAccess.isMissing(context) -> push(Screen.Permission(AfterPermission.Pair, raw, external))
+            current != null && !current.revoked && (external || current.id != parsed.hostId) -> replaceWith = raw
             else -> push(Screen.Pairing(raw))
         }
     }
@@ -162,7 +166,7 @@ fun AtrilApp(
     val scanner =
         rememberQrScanner { result ->
             when (result) {
-                is QrScan.Scanned -> result.raw?.let(::openPairing) ?: showMessage(WelcomeMessage.ForeignQr)
+                is QrScan.Scanned -> result.raw?.let { openPairing(it) } ?: showMessage(WelcomeMessage.ForeignQr)
                 QrScan.Unavailable -> showMessage(WelcomeMessage.ScannerUnavailable)
                 QrScan.Cancelled -> Unit
             }
@@ -210,7 +214,7 @@ fun AtrilApp(
         val raw = link
         if (raw != null && mode != AppMode.Starting) {
             onLinkHandled()
-            openPairing(raw)
+            openPairing(raw, external = true)
         }
     }
 
@@ -295,7 +299,7 @@ fun AtrilApp(
                         when (key.then) {
                             AfterPermission.Scan -> startScan()
                             AfterPermission.Address -> openAddress()
-                            AfterPermission.Pair -> key.link?.let(::openPairing)
+                            AfterPermission.Pair -> key.link?.let { openPairing(it, key.external) }
                             AfterPermission.Find -> openFindList()
                         }
                     })
@@ -325,6 +329,8 @@ fun AtrilApp(
         ReplaceHostDialog(
             newHost = pendingReplace.name,
             currentHost = pairedHost?.name.orEmpty(),
+            address = pendingReplace.addresses.first(),
+            sameHost = pendingReplace.hostId == pairedHost?.id,
             onConfirm = {
                 val raw = replaceWith
                 replaceWith = null

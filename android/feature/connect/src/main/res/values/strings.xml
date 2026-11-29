@@ -30,6 +30,7 @@
     <string name="action_try_again">Probar de nuevo</string>
     <string name="action_open_android_settings">Abrir Ajustes de Android</string>
     <string name="replace_host_question">¿Conectar con %1$s? Esta tablet deja de estar vinculada con %2$s.</string>
+    <string name="replace_same_host_question">¿Volver a vincular esta tablet con %1$s (%2$s)?</string>
     <string name="action_confirm_connect">Conectar</string>
     <string name="action_cancel">Cancelar</string>
     <string name="action_find">Buscar la notebook</string>

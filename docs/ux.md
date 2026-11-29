@@ -58,6 +58,7 @@ flowchart LR
 | Antes del permiso | "Para hablar con la notebook, Android necesita el permiso Dispositivos cercanos." + "Continuar" |
 | Permiso negado | "Sin ese permiso la tablet no puede conectarse con la notebook." + "Probar de nuevo"; si quedó negado para siempre, "Abrir Ajustes de Android" |
 | Deep link con otra notebook vinculada | "¿Conectar con {notebook}? Esta tablet deja de estar vinculada con {anterior}." + "Conectar" / "Cancelar" |
+| Deep link con la misma notebook vinculada | "¿Volver a vincular esta tablet con {notebook} ({ip})?" + "Conectar" / "Cancelar". Un link de afuera nunca re-vincula sin preguntar |
 
 La app decide por el `type` del problema, nunca por su `title` o `detail`.
 

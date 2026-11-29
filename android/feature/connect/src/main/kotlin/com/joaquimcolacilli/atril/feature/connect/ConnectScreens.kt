@@ -324,6 +324,8 @@ private fun countdown(seconds: Int): String {
 fun ReplaceHostDialog(
     newHost: String,
     currentHost: String,
+    address: String,
+    sameHost: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -332,7 +334,11 @@ fun ReplaceHostDialog(
         containerColor = AtrilTheme.colors.surfaceRaised,
         text = {
             Text(
-                stringResource(R.string.replace_host_question, newHost, currentHost),
+                if (sameHost) {
+                    stringResource(R.string.replace_same_host_question, newHost, address)
+                } else {
+                    stringResource(R.string.replace_host_question, newHost, currentHost)
+                },
                 style = MaterialTheme.typography.bodyLarge,
                 color = AtrilTheme.colors.textPrimary,
             )
