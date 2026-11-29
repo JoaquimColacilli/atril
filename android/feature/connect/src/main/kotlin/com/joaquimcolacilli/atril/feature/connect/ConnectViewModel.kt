@@ -68,13 +68,14 @@ class ConnectViewModel
         fun pair(
             address: String,
             code: String,
+            pickerApproved: Boolean = false,
         ) {
             val parsed = HostAddress.parse(address)
             if (parsed == null) {
                 mutableState.value = PairingUiState.Failed(PairingError.InvalidAddress)
                 return
             }
-            start(null) { pairing.pair(parsed, code) }
+            start(null) { pairing.pair(parsed, code, pickerApproved) }
         }
 
         fun dismiss() {

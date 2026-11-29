@@ -1,5 +1,6 @@
 package com.joaquimcolacilli.atril
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -21,9 +23,13 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.joaquimcolacilli.atril.core.designsystem.AtrilTheme
+import com.joaquimcolacilli.atril.core.discovery.DiscoveryFailure
+import com.joaquimcolacilli.atril.core.discovery.FoundHost
 import com.joaquimcolacilli.atril.core.model.PairingLink
 import com.joaquimcolacilli.atril.feature.connect.AddressScreen
 import com.joaquimcolacilli.atril.feature.connect.ConnectViewModel
+import com.joaquimcolacilli.atril.feature.connect.FindScreen
+import com.joaquimcolacilli.atril.feature.connect.FindViewModel
 import com.joaquimcolacilli.atril.feature.connect.LocalNetworkAccess
 import com.joaquimcolacilli.atril.feature.connect.LocalNetworkPermissionScreen
 import com.joaquimcolacilli.atril.feature.connect.PairingScreen
@@ -36,6 +42,8 @@ import com.joaquimcolacilli.atril.feature.connect.rememberQrScanner
 import com.joaquimcolacilli.atril.feature.live.LiveRoute
 import com.joaquimcolacilli.atril.feature.settings.SettingsRoute
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -63,6 +71,18 @@ sealed interface Screen : NavKey {
     ) : Screen
 
     @Serializable
+    data object Find : Screen
+
+    @Serializable
+    data class Code(
+        val name: String,
+        val hostId: String?,
+        val address: String,
+        val port: Int,
+        val pickerApproved: Boolean,
+    ) : Screen
+
+    @Serializable
     data object Live : Screen
 
     @Serializable
@@ -70,7 +90,7 @@ sealed interface Screen : NavKey {
 }
 
 @Serializable
-enum class AfterPermission { Scan, Address, Pair }
+enum class AfterPermission { Scan, Address, Pair, Find }
 
 @Composable
 fun AtrilApp(
@@ -84,6 +104,7 @@ fun AtrilApp(
     val link by links.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val backStack = rememberNavBackStack(Screen.Starting)
+    val scope = rememberCoroutineScope()
     var welcomeMessage by rememberSaveable { mutableStateOf<WelcomeMessage?>(null) }
     var replaceWith by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -161,6 +182,30 @@ fun AtrilApp(
         push(if (LocalNetworkAccess.isMissing(context)) Screen.Permission(AfterPermission.Address) else Screen.Address)
     }
 
+    fun openFindList() {
+        push(if (LocalNetworkAccess.isMissing(context)) Screen.Permission(AfterPermission.Find) else Screen.Find)
+    }
+
+    fun openCode(
+        host: FoundHost,
+        pickerApproved: Boolean,
+    ) {
+        push(Screen.Code(host.name, host.hostId, host.address, host.port, pickerApproved))
+    }
+
+    fun startFind() {
+        welcomeMessage = null
+        if (Build.VERSION.SDK_INT >= PICKER_API) {
+            scope.launch {
+                runCatching { viewModel.discovery.pick().first() }
+                    .onSuccess { openCode(it, pickerApproved = true) }
+                    .onFailure { if (it is DiscoveryFailure) openFindList() }
+            }
+        } else {
+            openFindList()
+        }
+    }
+
     LaunchedEffect(link, mode) {
         val raw = link
         if (raw != null && mode != AppMode.Starting) {
@@ -188,6 +233,7 @@ fun AtrilApp(
                         welcomeMessage,
                         onScan = ::startScan,
                         onEnterAddress = ::openAddress,
+                        onFind = ::startFind,
                     )
                 }
                 entry<Screen.Address> {
@@ -216,6 +262,33 @@ fun AtrilApp(
                         onBack = ::goBack,
                     )
                 }
+                entry<Screen.Find> {
+                    val find: FindViewModel = hiltViewModel()
+                    val state by find.state.collectAsStateWithLifecycle()
+                    FindScreen(
+                        state,
+                        onPick = { host ->
+                            backStack.remove(Screen.Find)
+                            openCode(host, pickerApproved = false)
+                        },
+                        onScan = ::startScan,
+                        onEnterAddress = ::openAddress,
+                        onBack = ::goBack,
+                    )
+                }
+                entry<Screen.Code> { key ->
+                    val pairing: ConnectViewModel = hiltViewModel()
+                    val state by pairing.state.collectAsStateWithLifecycle()
+                    LaunchedEffect(state) {
+                        if (state is PairingUiState.Paired && mode == AppMode.Live) goBack()
+                    }
+                    AddressScreen(
+                        state,
+                        onSubmit = { address, code -> pairing.pair(address, code, key.pickerApproved) },
+                        onBack = ::goBack,
+                        found = FoundHost(key.name, key.hostId, key.address, key.port),
+                    )
+                }
                 entry<Screen.Permission> { key ->
                     LocalNetworkPermissionScreen(onGranted = {
                         backStack.remove(key)
@@ -223,11 +296,14 @@ fun AtrilApp(
                             AfterPermission.Scan -> startScan()
                             AfterPermission.Address -> openAddress()
                             AfterPermission.Pair -> key.link?.let(::openPairing)
+                            AfterPermission.Find -> openFindList()
                         }
                     })
                 }
                 entry<Screen.Live> {
-                    var missing by remember { mutableStateOf(LocalNetworkAccess.isMissing(context)) }
+                    var missing by remember {
+                        mutableStateOf(LocalNetworkAccess.isMissing(context) && pairedHost?.pickerApproved != true)
+                    }
                     if (missing) {
                         LocalNetworkPermissionScreen(onGranted = { missing = false })
                     } else {
@@ -258,3 +334,5 @@ fun AtrilApp(
         )
     }
 }
+
+private const val PICKER_API = 37

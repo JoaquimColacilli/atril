@@ -55,6 +55,7 @@ import com.joaquimcolacilli.atril.core.designsystem.MessageScreen
 import com.joaquimcolacilli.atril.core.designsystem.StatusChip
 import com.joaquimcolacilli.atril.core.designsystem.StatusDot
 import com.joaquimcolacilli.atril.core.designsystem.Tone
+import com.joaquimcolacilli.atril.core.discovery.FoundHost
 import kotlinx.coroutines.delay
 
 enum class WelcomeMessage { ForeignQr, ScannerUnavailable }
@@ -65,6 +66,7 @@ fun WelcomeScreen(
     message: WelcomeMessage?,
     onScan: () -> Unit,
     onEnterAddress: () -> Unit,
+    onFind: (() -> Unit)? = null,
 ) {
     MessageScreen(
         title = stringResource(R.string.connect_welcome_title),
@@ -94,6 +96,7 @@ fun WelcomeScreen(
         }
         AtrilPrimaryButton(stringResource(R.string.action_scan_qr), onScan, Modifier.fillMaxWidth())
         AtrilSecondaryButton(stringResource(R.string.action_enter_address), onEnterAddress, Modifier.fillMaxWidth())
+        if (onFind != null) AtrilSecondaryButton(stringResource(R.string.action_find), onFind, Modifier.fillMaxWidth())
     }
 }
 
@@ -103,8 +106,9 @@ fun AddressScreen(
     onSubmit: (address: String, code: String) -> Unit,
     onBack: () -> Unit,
     autoFocus: Boolean = true,
+    found: FoundHost? = null,
 ) {
-    val address = rememberTextFieldState()
+    val address = rememberTextFieldState(found?.let { "${it.address}:${it.port}" }.orEmpty())
     val code = rememberTextFieldState()
     val pairing = state is PairingUiState.Pairing
     val failed = state as? PairingUiState.Failed
@@ -145,34 +149,51 @@ fun AddressScreen(
     ) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(24.dp)) {
             Text(
-                stringResource(R.string.connect_address_title),
+                stringResource(if (found == null) R.string.connect_address_title else R.string.code_title),
                 style = MaterialTheme.typography.headlineMedium,
                 color = AtrilTheme.colors.textPrimary,
             )
+            if (found != null) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    stringResource(R.string.code_body, found.name),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = AtrilTheme.colors.textSecondary,
+                )
+            }
             Spacer(Modifier.height(24.dp))
             val invalidAddress = failed?.error == PairingError.InvalidAddress
-            OutlinedTextField(
-                state = address,
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                enabled = !pairing,
-                label = { Text(stringResource(R.string.connect_address_label)) },
-                supportingText = {
-                    Text(
-                        stringResource(
-                            if (invalidAddress) R.string.connect_address_invalid else R.string.connect_address_help,
-                        ),
-                    )
-                },
-                isError = invalidAddress,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                textStyle = MaterialTheme.typography.headlineSmall,
-                inputTransformation = InputTransformation.maxLengthTrim(MAX_ADDRESS).then(AddressCharacters),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
-            )
-            Spacer(Modifier.height(8.dp))
+            if (found == null) {
+                OutlinedTextField(
+                    state = address,
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    enabled = !pairing,
+                    label = { Text(stringResource(R.string.connect_address_label)) },
+                    supportingText = {
+                        Text(
+                            stringResource(
+                                if (invalidAddress) R.string.connect_address_invalid else R.string.connect_address_help,
+                            ),
+                        )
+                    },
+                    isError = invalidAddress,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    textStyle = MaterialTheme.typography.headlineSmall,
+                    inputTransformation = InputTransformation.maxLengthTrim(MAX_ADDRESS).then(AddressCharacters),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+                )
+                Spacer(Modifier.height(8.dp))
+            }
             OutlinedTextField(
                 state = code,
-                modifier = Modifier.fillMaxWidth(),
+                modifier =
+                    if (found ==
+                        null
+                    ) {
+                        Modifier.fillMaxWidth()
+                    } else {
+                        Modifier.fillMaxWidth().focusRequester(focus)
+                    },
                 enabled = !pairing,
                 label = { Text(stringResource(R.string.connect_code_label)) },
                 supportingText = { Text(stringResource(R.string.connect_code_help)) },

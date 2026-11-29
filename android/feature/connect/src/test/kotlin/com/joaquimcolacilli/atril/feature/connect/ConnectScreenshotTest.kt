@@ -21,17 +21,17 @@ class ConnectScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun welcomePhone() = capture { WelcomeScreen(null, null, {}, {}) }
+    fun welcomePhone() = capture { WelcomeScreen(null, null, {}, {}, onFind = {}) }
 
     @Test
     @Config(qualifiers = TABLET)
-    fun welcomeTablet() = capture { WelcomeScreen(null, null, {}, {}) }
+    fun welcomeTablet() = capture { WelcomeScreen(null, null, {}, {}, onFind = {}) }
 
     @Test
     @Config(qualifiers = PHONE)
     fun welcomeUnpairedWithForeignQrPhone() =
         capture {
-            WelcomeScreen("Notebook Iglesia", WelcomeMessage.ForeignQr, {}, {})
+            WelcomeScreen("Notebook Iglesia", WelcomeMessage.ForeignQr, {}, {}, onFind = {})
         }
 
     @Test

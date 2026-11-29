@@ -32,4 +32,10 @@
     <string name="replace_host_question">¿Conectar con %1$s? Esta tablet deja de estar vinculada con %2$s.</string>
     <string name="action_confirm_connect">Conectar</string>
     <string name="action_cancel">Cancelar</string>
+    <string name="action_find">Buscar la notebook</string>
+    <string name="find_title">Buscar la notebook</string>
+    <string name="find_searching">Buscando notebooks con Atril en esta red…</string>
+    <string name="find_none">No la encuentro. Probá con el código QR.</string>
+    <string name="code_title">Ingresar el código</string>
+    <string name="code_body">Escribí el código que muestra %1$s.</string>
 </resources>

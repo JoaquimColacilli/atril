@@ -6,6 +6,7 @@ import com.joaquimcolacilli.atril.core.data.HostStore
 import com.joaquimcolacilli.atril.core.data.PairedHost
 import com.joaquimcolacilli.atril.core.data.SessionRepository
 import com.joaquimcolacilli.atril.core.data.SessionState
+import com.joaquimcolacilli.atril.core.discovery.HostDiscovery
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +39,7 @@ class AppViewModel
     constructor(
         sessions: SessionRepository,
         hosts: HostStore,
+        val discovery: HostDiscovery,
     ) : ViewModel() {
         val mode: StateFlow<AppMode> =
             sessions.state
