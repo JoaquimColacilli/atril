@@ -114,7 +114,7 @@ flowchart TB
 
 ### Integración con Windows (`Atril.App/Platform`)
 
-- **DNS-SD:** `DnsServiceConstructInstance` + `DnsServiceRegister` (P/Invoke generado con `Microsoft.Windows.CsWin32`), instancia = nombre visible, servicio `_atril._tcp.local`, TXT `v=1` e `id=h_…`. Usa el responder mDNS del propio Windows, así que no abre el puerto 5353. Se re-registra ante `NetworkChange.NetworkAddressChanged` (con 2 s de espera para agrupar cambios). Si la API no existe (Windows 10 anterior a 1903) o falla, se anota en el log, la ventana avisa "La búsqueda automática no está disponible en esta notebook: usá el código QR" y todo lo demás sigue igual.
+- **DNS-SD:** `DnsServiceConstructInstance` + `DnsServiceRegister` (P/Invoke generado con `Microsoft.Windows.CsWin32` con `allowMarshaling: false`, porque Windows usa el pedido de forma asíncrona y tiene que vivir en memoria nativa hasta desregistrarlo; la arquitectura de CsWin32 sale del RID del publish), instancia = nombre visible, servicio `_atril._tcp.local`, TXT `v=1` e `id=h_…`. Usa el responder mDNS del propio Windows, así que no abre el puerto 5353. Se re-registra ante `NetworkChange.NetworkAddressChanged` (con 2 s de espera para agrupar cambios). Si la API no existe (Windows 10 anterior a 1903) o falla, se anota en el log, la ventana avisa "La búsqueda automática no está disponible en esta notebook: usá el código QR" y todo lo demás sigue igual.
 - **Firewall:** regla de entrada `AtrilTablet` para `Atril.exe` y TCP 47900, solo perfil privado. El nombre no puede ser `Atril`: Windows crea sus propias reglas con el nombre del programa la primera vez que escucha. Se consulta sin elevar (`netsh advfirewall firewall show rule name=AtrilTablet`) y, si falta, se crea con un único pedido de elevación (`netsh advfirewall firewall add rule …` con `Verb = "runas"`), precedido por el aviso propio de `docs/ux.md`. Atada al ejecutable, también evita el aviso de Windows.
 - **Categoría de red:** `Get-NetConnectionProfile` (un `powershell.exe` oculto), cruzado por índice de interfaz con la IP que se anuncia primero; `INetworkListManager` por late binding no sirve porque `GetAdapterId` devuelve un `GUID` que `IDispatch` no transporta. Se revisa al arrancar, al cambiar la red, al abrir la ventana y cada 5 minutos, nunca durante un show. El botón abre `ms-settings:network-status`.
 - **Autoarranque:** `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` apuntando al ejecutable estable que deja Velopack (no a la carpeta versionada), con `--minimized`.
@@ -200,7 +200,7 @@ Dependencias: Compose BOM, Material 3 (1.5+), `material3-adaptive`, Navigation 3
 
 | Android | Camino |
 |---|---|
-| 17+ (API 37) | Selector del sistema con `DiscoveryRequest` + `FLAG_SHOW_PICKER` (no pide permiso); después `FLAG_USER_APPROVED_ONLY` y `checkPermissionForService` para volver a encontrar el mismo host |
+| 17+ (API 37) | Selector del sistema con `DiscoveryRequest` + `FLAG_SHOW_PICKER` (no pide permiso). El host elegido queda marcado como aprobado y la app no pide `ACCESS_LOCAL_NETWORK` para él. Volver a encontrarlo si cambia la IP (`FLAG_USER_APPROVED_ONLY` y `checkPermissionForService`) queda para después del MVP |
 | 14 a 16 | `discoverServices` + `registerServiceInfoCallback` |
 | 6 a 13 | `discoverServices` + `resolveService` encolado (una resolución por vez), `MulticastLock` si las T-extensions son menores a 7 |
 | Todas | QR o IP manual; en Android 17 ese camino pide `ACCESS_LOCAL_NETWORK` con la pantalla previa de `docs/ux.md` |
