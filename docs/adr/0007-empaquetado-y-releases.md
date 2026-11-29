@@ -38,5 +38,8 @@ Joaco quiere un release con sus instaladores: algo que se instale en la notebook
 - Sin la keystore no se pueden publicar actualizaciones del APK: backup obligatorio.
 - Si el repo pasa a público, se prende la actualización automática del host y se puede usar Obtainium en la tablet.
 
+## Actualización (29/11/2026, MVP)
+v0.1.0 se publica con `tools/release.ps1` desde la PC de Joaco: firma el APK con la keystore de `%USERPROFILE%\.atril\`, arma Setup.exe y portable `win-x64` y `win-x86` con `desktop/tools/pack.ps1`, genera `SHA256SUMS.txt` y crea el release con `gh release create`. `release.yml` y los secretos de la keystore en GitHub quedan para después del MVP; el resto de la decisión sigue igual.
+
 ## Referencias
 - Velopack: https://github.com/velopack/velopack
