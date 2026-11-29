@@ -33,8 +33,8 @@ El agente actualiza esta tabla a medida que avanza.
 | 1 | Esqueleto, contrato y CI | hecho |
 | 2 | Host: núcleo, servidor y DemoServer | hecho |
 | 3 | Adaptador de PowerPoint y `--self-test` | hecho (falta correrlo con PowerPoint real en la notebook) |
-| 4 | Android: emparejamiento y En vivo | pendiente |
-| 5 | Bandeja, diagnóstico e instalador | pendiente |
+| 4 | Android: emparejamiento y En vivo | hecho (falta probarlo en el S25) |
+| 5 | Bandeja, diagnóstico e instalador | hecho |
 | 6 | Buscar la notebook | pendiente |
 | 7 | Ajustes, ícono y pulido | pendiente |
 | 8 | Release v0.1.0 | pendiente |
