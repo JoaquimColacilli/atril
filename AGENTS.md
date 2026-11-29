@@ -14,7 +14,8 @@ Leé completos, en este orden: este archivo, `CLAUDE.md`, `PLAN.md`, `docs/archi
 | `desktop/` | Host de Windows (.NET 10) |
 | `android/` | App de Android (Kotlin + Compose) |
 | `docs/` | Arquitectura, protocolo, UX, pruebas, investigación, ADRs y el prompt del agente |
-| `.github/` | CI y release |
+| `tools/` | Scripts del repo (release local) |
+| `.github/` | CI |
 
 ## Idioma
 
@@ -37,7 +38,8 @@ Leé completos, en este orden: este archivo, `CLAUDE.md`, `PLAN.md`, `docs/archi
 - TDD para la lógica pura (Core, parsers, máquinas de estado, mapeos a `UiState`): primero el test que falla.
 - Contrato: si cambia el protocolo, en el mismo PR cambian el schema, los fixtures, `docs/protocol.md` y las dos apps.
 - Capturas de Roborazzi: se actualizan a propósito (`recordRoborazziDebug`), se revisan a ojo y el PR lo dice.
-- Tests que necesitan PowerPoint: `[Trait("Category", "PowerPoint")]` y se saltean solos si no hay PowerPoint.
+- Tests que necesitan PowerPoint: `[Trait("Category", "PowerPoint")]` y se saltean solos si no hay PowerPoint. En la notebook se prueba con `Atril.exe --self-test`.
+- Android sin emulador: tests JVM, Robolectric en varias API, Roborazzi y el celular de Joaco por `adb` (ver `docs/testing.md`). La reconexión se prueba cortando y levantando el servidor, nunca apagando el Wi-Fi del celular (se corta el `adb` inalámbrico).
 
 ## Comandos
 
@@ -49,7 +51,9 @@ dotnet build desktop/Atril.slnx -c Release
 dotnet test desktop/Atril.slnx -c Release --filter "Category!=PowerPoint"
 dotnet test desktop/Atril.slnx -c Release --filter "Category=PowerPoint"
 dotnet run --project desktop/src/Atril.App -- --demo
+dotnet run --project desktop/src/Atril.App -- --self-test
 dotnet run --project desktop/tools/Atril.DemoServer -- --pairing-code 123456 --auto-advance 5s
+.\tools\release.ps1 -Version 0.1.0
 ```
 
 Desde `android/`:
@@ -64,7 +68,7 @@ Desde `android/`:
 
 ## Git y PRs
 
-- Una rama por fase, con el nombre de la tabla de `PLAN.md`, creada desde `main` actualizado.
+- MVP: una sola rama, `feature/mvp`, y un único PR en draft contra `main` desde que existe el CI. Los hitos de `PLAN.md` son etapas dentro de esa rama, no PRs. Push seguido, así el CI corre en cada uno.
 - Antes del primer commit de cada sesión:
   - `git config user.name` y `git config user.email` tienen que ser los de Joaco;
   - `gh auth status` tiene que mostrar la cuenta `JoaquimColacilli` con el token del keyring.
@@ -75,25 +79,29 @@ Desde `android/`:
 - `git add` siempre con rutas explícitas, archivo por archivo: `git add -- ruta/al/archivo`. Nunca `git add .`, `-A`, `-u` ni `-p`.
 - Commits atómicos de una línea, en español, en minúscula, cortos y casuales (`agrego el stream de eventos con ping`). Sin cuerpo, sin `Co-Authored-By`, sin "Generated with" ni ningún otro trailer.
 - Nunca commitear keystores, `local.properties`, tokens, `.env` ni nada de `%LocalAppData%`.
-- PR: `gh pr create --base main --title "Fase N — descripción" --body-file <archivo fuera del repo>`.
+- PR: `gh pr create --draft --base main --title "MVP v0.1.0" --body-file <archivo fuera del repo>`.
   - Cuerpo en español, profesional, sin emojis y sin "Generated with".
   - Primera sección: resumen autocontenido. Después: qué cambia, decisiones tomadas, cómo se probó (comandos y resultados), capturas si hay UI, y qué queda pendiente.
-- CI: `gh pr checks --watch`. Si falla, se arregla en la misma rama. Un PR solo de docs puede no tener checks.
-- Antes de mergear: `/review` (gstack) sobre el diff, aplicar lo que corresponda y esperar el CI otra vez.
-- Merge: `gh pr merge --merge --delete-branch`, después `git checkout main` y `git pull --ff-only`.
+- CI: `gh pr checks --watch`. Si falla, se arregla en la misma rama.
+- Antes de mergear: `/review` y `/cso` (gstack) sobre el diff, aplicar lo que corresponda y esperar el CI otra vez.
+- Merge: `gh pr ready`, `gh pr merge --merge --delete-branch`, después `git checkout main` y `git pull --ff-only`. El tag `v0.1.0` va sobre el merge en `main`.
 - Nunca `push --force` a `main`, nunca reescribir historia publicada.
 
 ## Entorno de Joaco
 
 - Windows 11 con PowerShell. No hay `rg`: usá `git --no-pager grep` (de a un comando por vez, porque sin `--no-pager` el pager se come los siguientes) o `Select-String`.
 - Hay una variable `GH_TOKEN` de otro proyecto (ver Git y PRs).
-- CPU AMD: el emulador necesita "Plataforma del hipervisor de Windows" o el driver AEHD.
+- Sin PowerPoint y sin virtualización en el firmware: no hay emulador de Android y no se puede reiniciar para habilitarla.
+- `JAVA_HOME` de usuario apunta al JDK 8, que puede usar otro proyecto: no se cambia. El JDK 21 está en `C:\Program Files\Eclipse Adoptium\jdk-21*` y se usa por sesión.
+- Android SDK en `%LOCALAPPDATA%\Android\Sdk` (`ANDROID_HOME` de usuario). Para instalar paquetes, `android --no-metrics sdk install "platforms;android-37.0"`: el `sdkmanager.bat` nuevo parte los nombres en el `;`.
 - El celular se conecta por depuración inalámbrica (`adb pair` y `adb connect`); el emparejamiento lo hace Joaco.
 
-## Definición de terminado (cada PR)
+## Definición de terminado
 
+Cada hito:
 - Build, tests, lint y formato verdes en local y en CI, sin warnings.
 - Docs actualizados si cambió comportamiento, contrato o una decisión.
 - Sin comentarios en el código, sin secretos, sin archivos de más.
-- Fila de la fase actualizada en `PLAN.md`.
-- Revisado con `/review`, CI verde y mergeado.
+- Fila del hito actualizada en `PLAN.md` y commits pusheados.
+
+El MVP: todos los hitos, `/review` y `/cso` aplicados, CI verde, mergeado, tag `v0.1.0` y release publicado.
