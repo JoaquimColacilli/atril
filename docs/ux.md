@@ -143,7 +143,8 @@ Ancho medio (600–840 dp): igual que la tablet con proporción 60/40 en horizon
 ### Interacción
 
 - Una pulsación larga (600 ms) en cualquier parte muestra la barra de controles. Un toque o un scroll no hacen nada, y ningún gesto cambia de diapositiva.
-- La barra es opaca (`surfaceRaised`), no tapa el contador y lleva texto bajo cada ícono: "Letra −", "Letra +", "Siguiente", "Notas", "Ajustes".
+- La barra es opaca (`surfaceRaised`), no tapa el contador y lleva texto bajo cada ícono: "Letra −", "Letra +", "Siguiente", "Notas", "Ajustes". Los cinco botones tienen el mismo ancho y las etiquetas van en una línea, todas del mismo tamaño: si con la letra del sistema no entran, se achican juntas. Los íconos (también las "A") no cambian con la letra del sistema.
+- Con poca altura (teléfono horizontal, menos de 480 dp), "Sigue" ocupa una sola línea para dejarle lugar a las notas.
 - Se oculta a los 4 s sin uso (desde la API 29, el tiempo recomendado del sistema si es mayor); cada uso reinicia el tiempo y con TalkBack activo no se oculta.
 - En "En vivo", Atrás pide "Tocá Atrás otra vez para salir".
 - Ajustes vuelve sola a "En vivo" tras 30 s sin uso si hay un show en curso.
@@ -265,7 +266,7 @@ El tamaño efectivo de las notas (ajuste propio × escala de fuente del sistema)
 | `textSecondary` | `#52525B` | Textos de apoyo | 7,7:1 |
 | `brand` | `#92400E` | Links y acentos | 7,1:1 |
 | `live` | `#047857` | "En vivo", conexión ok | 5,5:1 |
-| `warning` | `#B45309` | Red pública, preparando | 5,0:1 |
+| `warning` | `#B45309` | Preparando | 5,0:1 |
 | `danger` | `#B91C1C` | Errores | 6,5:1 |
 - El código en fuente monoespaciada tabular, agrupado de a 3.
 
