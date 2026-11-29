@@ -51,15 +51,11 @@ internal static class Text
 
     public static string ConnectProblemTitle => Get(nameof(ConnectProblemTitle));
 
-    public static string ConnectFixPublic => Get(nameof(ConnectFixPublic));
-
     public static string ConnectFixFirewall => Get(nameof(ConnectFixFirewall));
 
     public static string ConnectDiscoveryUnavailable => Get(nameof(ConnectDiscoveryUnavailable));
 
     public static string FirstRunFirewall => Get(nameof(FirstRunFirewall));
-
-    public static string FirstRunPublicNetwork => Get(nameof(FirstRunPublicNetwork));
 
     public static string SelfTestTitle => Get(nameof(SelfTestTitle));
 
@@ -103,7 +99,6 @@ internal static class Text
     public static string ConnectProblem(NetworkProblem problem, int port) =>
         problem switch
         {
-            NetworkProblem.PublicNetwork => Get("ConnectProblemPublic"),
             NetworkProblem.FirewallMissing => Get("ConnectProblemFirewall"),
             NetworkProblem.PortInUse => Format("ConnectProblemPort", port),
             _ => Get("ConnectProblemNoNetwork"),
@@ -112,7 +107,6 @@ internal static class Text
     public static string Problem(NetworkProblem problem, int port) =>
         problem switch
         {
-            NetworkProblem.PublicNetwork => Get("ProblemPublicNetwork"),
             NetworkProblem.FirewallMissing => Get("ProblemFirewallMissing"),
             NetworkProblem.PortInUse => Format("ProblemPortInUse", port),
             _ => Get("ProblemNoNetwork"),

@@ -147,9 +147,8 @@ internal sealed class TrayContext : ApplicationContext
 
     private void Fix(NetworkProblem problem)
     {
-        if (problem == NetworkProblem.PublicNetwork)
+        if (problem != NetworkProblem.FirewallMissing)
         {
-            FirstRun.OpenNetworkSettings();
             return;
         }
 

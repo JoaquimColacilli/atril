@@ -13,7 +13,6 @@ public enum TrayState
 
 public enum NetworkProblem
 {
-    PublicNetwork,
     FirewallMissing,
     PortInUse,
     NoNetwork,

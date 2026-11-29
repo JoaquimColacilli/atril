@@ -26,6 +26,6 @@ internal static class HostProblems
             return new HostCheck(NetworkProblem.FirewallMissing, network);
         }
 
-        return new HostCheck(network?.IsPublic == true ? NetworkProblem.PublicNetwork : null, network);
+        return new HostCheck(null, network);
     }
 }

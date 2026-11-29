@@ -174,8 +174,8 @@ internal sealed class ConnectWindow : Form
         if (status.Problem is { } problem)
         {
             _problemText.Text = Copy.ConnectProblem(problem, _host.Settings.Port);
-            _fixButton.Text = problem == NetworkProblem.PublicNetwork ? Copy.ConnectFixPublic : Copy.ConnectFixFirewall;
-            _fixButton.Visible = problem is NetworkProblem.PublicNetwork or NetworkProblem.FirewallMissing;
+            _fixButton.Text = Copy.ConnectFixFirewall;
+            _fixButton.Visible = problem == NetworkProblem.FirewallMissing;
         }
 
         var addresses = LocalAddresses.PrivateIPv4();

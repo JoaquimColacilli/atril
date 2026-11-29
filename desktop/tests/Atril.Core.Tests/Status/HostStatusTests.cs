@@ -9,10 +9,10 @@ public sealed class HostStatusTests
     [Fact]
     public void ANetworkProblemWinsOverARunningShow()
     {
-        var status = HostStatus.Evaluate(Fixture("state-running.json"), devices: 2, NetworkProblem.PublicNetwork, powerPointHidden: false);
+        var status = HostStatus.Evaluate(Fixture("state-running.json"), devices: 2, NetworkProblem.FirewallMissing, powerPointHidden: false);
 
         status.State.ShouldBe(TrayState.Problem);
-        status.Problem.ShouldBe(NetworkProblem.PublicNetwork);
+        status.Problem.ShouldBe(NetworkProblem.FirewallMissing);
     }
 
     [Fact]

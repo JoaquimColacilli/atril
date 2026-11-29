@@ -26,7 +26,7 @@ internal static class Firewall
         var program = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "Atril.exe");
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"advfirewall firewall add rule name={RuleName} dir=in action=allow program=\"{program}\" protocol=TCP localport={port} remoteip=localsubnet profile=private");
+            $"advfirewall firewall add rule name={RuleName} dir=in action=allow program=\"{program}\" protocol=TCP localport={port} remoteip=localsubnet profile=any");
     }
 
     private static int Run(string file, string arguments)

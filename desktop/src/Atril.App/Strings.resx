@@ -98,9 +98,6 @@
   <data name="DevicesMany" xml:space="preserve">
     <value>{0} dispositivos</value>
   </data>
-  <data name="ProblemPublicNetwork" xml:space="preserve">
-    <value>la red está como Pública</value>
-  </data>
   <data name="ProblemFirewallMissing" xml:space="preserve">
     <value>falta el permiso del firewall</value>
   </data>
@@ -167,9 +164,6 @@
   <data name="ConnectProblemTitle" xml:space="preserve">
     <value>La tablet no puede conectarse</value>
   </data>
-  <data name="ConnectProblemPublic" xml:space="preserve">
-    <value>Esta red está como Pública y Windows bloquea la conexión. Cambiala a Privada.</value>
-  </data>
   <data name="ConnectProblemFirewall" xml:space="preserve">
     <value>Windows todavía no dio permiso para que la tablet se conecte.</value>
   </data>
@@ -179,19 +173,11 @@
   <data name="ConnectProblemNoNetwork" xml:space="preserve">
     <value>La notebook no está conectada a ninguna red. Conectala al Wi-Fi de la iglesia.</value>
   </data>
-  <data name="ConnectFixPublic" xml:space="preserve">
-    <value>Cambiar a Privada</value>
-  </data>
   <data name="ConnectFixFirewall" xml:space="preserve">
     <value>Pedir permiso de nuevo</value>
   </data>
   <data name="FirstRunFirewall" xml:space="preserve">
     <value>Para que la tablet vea las diapositivas, Windows te va a pedir permiso. Hacé clic en Sí.</value>
-  </data>
-  <data name="FirstRunPublicNetwork" xml:space="preserve">
-    <value>Esta red está como Pública y Windows bloquea la conexión. Cambiala a Privada.
-
-Tocá Aceptar para abrir la configuración de red.</value>
   </data>
   <data name="DiagnoseSaved" xml:space="preserve">
     <value>El diagnóstico quedó en:
