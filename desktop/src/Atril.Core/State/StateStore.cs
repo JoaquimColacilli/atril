@@ -19,7 +19,8 @@ public sealed class StateStore : IDisposable
     private StateSnapshot _current;
     private HostContent _currentContent;
     private HostContent? _pending;
-    private DateTimeOffset _lastPublish = DateTimeOffset.MinValue;
+    private long _lastPublishTimestamp;
+    private bool _hasPublished;
     private bool _timerArmed;
 
     public StateStore(HostInfo host, TimeProvider time)
@@ -57,10 +58,10 @@ public sealed class StateStore : IDisposable
                 return;
             }
 
-            var now = _time.GetUtcNow();
-            if (!_timerArmed && now - _lastPublish >= CoalesceWindow)
+            var elapsed = _hasPublished ? _time.GetElapsedTime(_lastPublishTimestamp) : TimeSpan.MaxValue;
+            if (!_timerArmed && elapsed >= CoalesceWindow)
             {
-                published = Publish(content, now);
+                published = Publish(content, _time.GetUtcNow());
                 targets = [.. _subscribers];
             }
             else
@@ -69,7 +70,8 @@ public sealed class StateStore : IDisposable
                 if (!_timerArmed)
                 {
                     _timerArmed = true;
-                    _timer.Change(_lastPublish + CoalesceWindow - now, Timeout.InfiniteTimeSpan);
+                    var due = CoalesceWindow - elapsed;
+                    _timer.Change(due < TimeSpan.Zero ? TimeSpan.Zero : due > CoalesceWindow ? CoalesceWindow : due, Timeout.InfiniteTimeSpan);
                 }
             }
         }
@@ -114,7 +116,8 @@ public sealed class StateStore : IDisposable
     {
         _currentContent = content;
         _pending = null;
-        _lastPublish = now;
+        _lastPublishTimestamp = _time.GetTimestamp();
+        _hasPublished = true;
         _current = Stamp(_current.Revision + 1, content, now);
         return _current;
     }
