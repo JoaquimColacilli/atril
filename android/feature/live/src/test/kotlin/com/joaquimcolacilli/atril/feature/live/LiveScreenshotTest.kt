@@ -2,6 +2,7 @@ package com.joaquimcolacilli.atril.feature.live
 
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -12,6 +13,7 @@ import com.joaquimcolacilli.atril.core.data.LiveSettings
 import com.joaquimcolacilli.atril.core.data.PairedHost
 import com.joaquimcolacilli.atril.core.data.SessionState
 import com.joaquimcolacilli.atril.core.designsystem.AtrilTheme
+import com.joaquimcolacilli.atril.core.model.ShowStatus
 import com.joaquimcolacilli.atril.core.network.Endpoint
 import com.joaquimcolacilli.atril.core.testing.DemoSlides
 import com.joaquimcolacilli.atril.core.testing.Fixtures
@@ -59,6 +61,14 @@ class LiveScreenshotTest {
         RuntimeEnvironment.setFontScale(LARGE_FONT_SCALE)
         capture(live("state-running.json"), controls = true)
     }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun noCapturePhone() = capture(live("state-running-no-capture.json"))
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun whiteTablet() = capture(live("state-running.json", ShowStatus.WHITE))
 
     @Test
     @Config(qualifiers = PHONE)
@@ -120,9 +130,26 @@ class LiveScreenshotTest {
     @Config(qualifiers = TABLET)
     fun controlsTablet() = capture(live("state-running.json"), controls = true)
 
-    private fun live(fixture: String): LiveUiState =
+    private fun live(
+        fixture: String,
+        status: ShowStatus? = null,
+    ): LiveUiState =
         LiveReducer().reduce(
-            SessionState.Live(HOST, Endpoint("192.168.0.23", 47900), Fixtures.state(fixture), NOW_MONOTONIC, 0),
+            SessionState.Live(
+                HOST,
+                Endpoint("192.168.0.23", 47900),
+                Fixtures.state(fixture).let { snapshot ->
+                    if (status ==
+                        null
+                    ) {
+                        snapshot
+                    } else {
+                        snapshot.copy(show = snapshot.show?.copy(status = status))
+                    }
+                },
+                NOW_MONOTONIC,
+                0,
+            ),
             NOW_MONOTONIC,
         )
 
@@ -139,7 +166,7 @@ class LiveScreenshotTest {
         compose.setContent {
             AtrilTheme {
                 CompositionLocalProvider(
-                    LocalSlideImages provides DemoImages,
+                    LocalSlideImages provides demoImages((state as? LiveUiState.Slides)?.slide?.index ?: 1),
                     LocalLiveClock provides LiveClock({ WALL_NOW }, ticking = false),
                 ) {
                     LiveScreen(
@@ -166,11 +193,24 @@ class LiveScreenshotTest {
 
         val NoActions = LiveActions({}, {}, {}, {}, { _, _ -> }, {}, {})
 
-        val DemoImages =
+        fun demoImages(index: Int): SlideImages =
             SlideImages(
-                image = { _, path, modifier, _, _ ->
-                    val bitmap = remember(path) { DemoSlides.bitmap(path).asImageBitmap() }
+                image = { _, path, modifier, _, onSuccess ->
+                    val bitmap =
+                        remember(path) {
+                            (
+                                if (path.startsWith(
+                                        "/v1/live/",
+                                    )
+                                ) {
+                                    DemoSlides.partial(index)
+                                } else {
+                                    DemoSlides.bitmap(path)
+                                }
+                            ).asImageBitmap()
+                        }
                     Image(bitmap, contentDescription = null, modifier = modifier, contentScale = ContentScale.Fit)
+                    LaunchedEffect(path) { onSuccess() }
                 },
                 prefetch = { _, _ -> },
             )

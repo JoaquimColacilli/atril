@@ -33,6 +33,9 @@
     <string name="live_more_notes">Siguen más notas ↓</string>
     <string name="live_label_next">SIGUE</string>
     <string name="live_label_notes">NOTAS</string>
+    <string name="live_label_screen">EN PANTALLA</string>
+    <string name="live_label_full">COMPLETA</string>
+    <string name="live_no_screen">Sin vista en vivo</string>
     <string name="live_elapsed">Tiempo de la presentación: %1$s</string>
     <string name="live_back_again">Tocá Atrás otra vez para salir</string>
     <string name="live_show_controls">Mostrar los controles</string>
