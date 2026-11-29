@@ -9,4 +9,8 @@ android {
 
 dependencies {
     api(project(":core:model"))
+    api(libs.okhttp)
+    implementation(libs.okhttp.sse)
+    implementation(libs.kotlinx.coroutines.android)
+    testImplementation(libs.okhttp.mockwebserver3)
 }
