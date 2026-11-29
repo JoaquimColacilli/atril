@@ -10,4 +10,7 @@
     <ProjectReference Include="..\..\src\Atril.Core\Atril.Core.csproj" />
     <ProjectReference Include="..\..\src\Atril.Server\Atril.Server.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\..\..\protocol\v1\schema\*.json" LinkBase="schema" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
