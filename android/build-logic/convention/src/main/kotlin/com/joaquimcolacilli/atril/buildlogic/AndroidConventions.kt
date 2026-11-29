@@ -1,11 +1,13 @@
 package com.joaquimcolacilli.atril.buildlogic
 
 import com.android.build.api.dsl.CommonExtension
+import io.github.takahirom.roborazzi.RoborazziExtension
 import org.gradle.api.JavaVersion
 import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalog
 import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.tasks.testing.Test
+import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.dependencies
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.withType
@@ -64,6 +66,9 @@ internal fun Project.configureKotlin() {
 }
 
 internal fun Project.configureCompose() {
+    extensions.configure<RoborazziExtension> {
+        outputDir.set(layout.projectDirectory.dir("src/test/screenshots"))
+    }
     dependencies {
         val bom = libs.library("androidx-compose-bom")
         add("implementation", platform(bom))
