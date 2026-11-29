@@ -19,7 +19,7 @@ Si el día se acorta, se corta desde abajo.
 
 1. **Host:** Core, Server con todo `docs/protocol.md`, adaptador de PowerPoint completo con `--self-test`, y DemoServer.
 2. **Android:** emparejar por QR (escáner y deep link) o por código + IP; vista En vivo adaptable con todos los estados de `docs/ux.md`, A− y A+, pantalla encendida, modo inmersivo y reconexión.
-3. **Bandeja:** "Conectar un dispositivo", primer arranque (firewall y red pública), autoarranque, logs, `--diagnose` y `--demo`. Instalador Velopack x64 y x86.
+3. **Bandeja:** "Conectar un dispositivo", primer arranque (firewall), autoarranque, logs, `--diagnose` y `--demo`. Instalador Velopack x64 y x86.
 4. **Buscar la notebook:** DNS-SD en el host, selector en Android 17 y NSD en las versiones anteriores.
 5. **Ajustes mínimos** (tamaño de notas, mostrar siguiente y notas, desvincular), ícono y pulido con `/impeccable` (`shape` antes de la UI; `critique` y `polish` al final).
 
@@ -33,11 +33,11 @@ El agente actualiza esta tabla a medida que avanza.
 | 1 | Esqueleto, contrato y CI | hecho |
 | 2 | Host: núcleo, servidor y DemoServer | hecho |
 | 3 | Adaptador de PowerPoint y `--self-test` | hecho (falta correrlo con PowerPoint real en la notebook) |
-| 4 | Android: emparejamiento y En vivo | hecho (falta probarlo en el S25) |
-| 5 | Bandeja, diagnóstico e instalador | hecho |
-| 6 | Buscar la notebook | hecho (falta probar el selector de Android 17 en un dispositivo) |
+| 4 | Android: emparejamiento y En vivo | hecho y probado en el S25 |
+| 5 | Bandeja, diagnóstico e instalador | hecho y probado en la PC de Joaco (instalar, autoarranque, desinstalar) |
+| 6 | Buscar la notebook | hecho; selector de Android 17 probado en el S25 |
 | 7 | Ajustes, ícono y pulido | hecho |
-| 8 | Release v0.1.0 | pendiente |
+| 8 | Release v0.1.0 | hecho: merge, tag y release desde el último commit de `feature/mvp` |
 
 ## Alcance de v1
 
@@ -123,7 +123,7 @@ Cada hito termina con su DoD cumplido, commits pusheados y la fila de la tabla a
 
 ### Hito 5 — Bandeja, diagnóstico e instalador
 
-- Bandeja con íconos por estado y menú; ventana "Conectar un dispositivo" (QR con `PngByteQRCode`, código con vencimiento y "Renovar", red, progreso de imágenes, dispositivos vinculados con "Desvincular"); primer arranque (firewall y red pública); instancia única; autoarranque; logs; `--diagnose` y `--demo`.
+- Bandeja con íconos por estado y menú; ventana "Conectar un dispositivo" (QR con `PngByteQRCode`, código con vencimiento y "Renovar", red, progreso de imágenes, dispositivos vinculados con "Desvincular"); primer arranque (firewall); instancia única; autoarranque; logs; `--diagnose` y `--demo`.
 - Velopack: hooks y `desktop/tools/pack.ps1` (Setup.exe y portable, `win-x64` y `win-x86`).
 - **DoD:** en la PC de Joaco: instalar con el Setup.exe, arrancar, emparejar con `curl.exe`, verificar la clave de autoarranque y lanzar ese mismo comando a mano, desinstalar y comprobar que se borró `AtrilData`; CPU y RAM medidas en modo demo.
 
@@ -158,6 +158,9 @@ Cada hito termina con su DoD cumplido, commits pusheados y la fila de la tabla a
 - Baseline profile.
 - TLS (ADR-0008, opción B).
 - Volver a encontrar el host por DNS-SD si cambia su IP (en Android 17, con `FLAG_USER_APPROVED_ONLY` y `checkPermissionForService`).
+- De la prueba en el S25 y en la PC de Joaco:
+  - conservar la pila de navegación si Android recrea la actividad en segundo plano (hoy vuelve al inicio);
+  - borrar la regla `AtrilTablet` al desinstalar (pide UAC; hoy queda apuntando a un programa que ya no existe).
 - De las revisiones de cierre (`/review` y `/cso`), lo que no se arregló en el MVP:
   - la regla del firewall verificada por programa y puerto, y aviso si la red es de dominio;
   - imágenes exportadas seguidas en memoria en lugar de `File.Exists` en cada pasada;
@@ -209,7 +212,7 @@ Cada hito termina con su DoD cumplido, commits pusheados y la fila de la tabla a
 | Windows de la notebook anterior a 1903 | Baja | Bajo | Sin DNS-SD; QR o IP |
 | Windows de 32 bits en la notebook | Media | Alto | Build `win-x86` en cada release |
 | Exportar diapositivas traba la proyección | Media | Alto | Prioridad baja, nada en los 700 ms posteriores a un cambio, pre-generación al abrir |
-| Red marcada como Pública o antivirus con firewall propio | Media | Alto | Aviso en el primer arranque y diagnóstico |
+| Antivirus con firewall propio | Media | Alto | `--diagnose` y checklist C. La red Pública ya no afecta: la regla vale en todos los perfiles para la subred local (ADR-0008) |
 | Wi-Fi con aislamiento de clientes | Baja | Alto | Diagnóstico lo detecta; usar otra red (hotspot de un celular) |
 | Selector de Android 17 con fallas en Samsung | Media | Medio | Camino del permiso `ACCESS_LOCAL_NETWORK` |
 | Escáner de QR sin descargar y sin internet en la iglesia | Media | Bajo | Descarga anticipada del módulo; código manual |
