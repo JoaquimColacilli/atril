@@ -164,7 +164,7 @@ public sealed class ScreenFeed : IDisposable
         FrameDecision decision;
         lock (_gate)
         {
-            if (frame is null)
+            if (frame is null || frame.Blank)
             {
                 _schedule.Failed(generation, Now());
                 return;

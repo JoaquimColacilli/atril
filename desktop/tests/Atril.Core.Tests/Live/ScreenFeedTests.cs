@@ -68,6 +68,17 @@ public sealed class ScreenFeedTests : IDisposable
     }
 
     [Fact]
+    public void ABlankCaptureIsNeverPublished()
+    {
+        _grabber.Blank = true;
+        using var feed = Start();
+
+        feed.Change(Content(6, ShowStatus.Running), Target);
+
+        Eventually(() => _state.Current.Show is { Current.Index: 6 } current ? current : null).Current.Screen.ShouldBeNull();
+    }
+
+    [Fact]
     public void ARefreshKeepsTheCurrentScreen()
     {
         using var feed = Start();
@@ -115,6 +126,8 @@ public sealed class ScreenFeedTests : IDisposable
     {
         public bool Fails { get; set; }
 
+        public bool Blank { get; set; }
+
         public TimeSpan Delay { get; set; }
 
         public string ContentType => LiveCaptures.Jpeg;
@@ -126,12 +139,14 @@ public sealed class ScreenFeedTests : IDisposable
                 Thread.Sleep(Delay);
             }
 
-            return Fails ? null : new Frame();
+            return Fails ? null : new Frame(Blank);
         }
 
-        private sealed class Frame : IScreenFrame
+        private sealed class Frame(bool blank) : IScreenFrame
         {
             public ulong Fingerprint => 7;
+
+            public bool Blank => blank;
 
             public byte[]? Encode() => [0xFF, 0xD8, 0xFF, 0xD9];
 

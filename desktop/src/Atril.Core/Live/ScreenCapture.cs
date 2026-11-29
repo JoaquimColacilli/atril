@@ -9,6 +9,8 @@ public interface IScreenFrame : IDisposable
 {
     ulong Fingerprint { get; }
 
+    bool Blank { get; }
+
     byte[]? Encode();
 }
 
