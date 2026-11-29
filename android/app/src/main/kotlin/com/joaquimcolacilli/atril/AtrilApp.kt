@@ -1,0 +1,260 @@
+package com.joaquimcolacilli.atril
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import com.joaquimcolacilli.atril.core.designsystem.AtrilTheme
+import com.joaquimcolacilli.atril.core.model.PairingLink
+import com.joaquimcolacilli.atril.feature.connect.AddressScreen
+import com.joaquimcolacilli.atril.feature.connect.ConnectViewModel
+import com.joaquimcolacilli.atril.feature.connect.LocalNetworkAccess
+import com.joaquimcolacilli.atril.feature.connect.LocalNetworkPermissionScreen
+import com.joaquimcolacilli.atril.feature.connect.PairingScreen
+import com.joaquimcolacilli.atril.feature.connect.PairingUiState
+import com.joaquimcolacilli.atril.feature.connect.QrScan
+import com.joaquimcolacilli.atril.feature.connect.ReplaceHostDialog
+import com.joaquimcolacilli.atril.feature.connect.WelcomeMessage
+import com.joaquimcolacilli.atril.feature.connect.WelcomeScreen
+import com.joaquimcolacilli.atril.feature.connect.rememberQrScanner
+import com.joaquimcolacilli.atril.feature.live.LiveRoute
+import com.joaquimcolacilli.atril.feature.settings.SettingsRoute
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.Serializable
+
+@Serializable
+sealed interface Screen : NavKey {
+    @Serializable
+    data object Starting : Screen
+
+    @Serializable
+    data class Welcome(
+        val unpairedFrom: String? = null,
+    ) : Screen
+
+    @Serializable
+    data object Address : Screen
+
+    @Serializable
+    data class Pairing(
+        val link: String,
+    ) : Screen
+
+    @Serializable
+    data class Permission(
+        val then: AfterPermission,
+        val link: String? = null,
+    ) : Screen
+
+    @Serializable
+    data object Live : Screen
+
+    @Serializable
+    data object Settings : Screen
+}
+
+@Serializable
+enum class AfterPermission { Scan, Address, Pair }
+
+@Composable
+fun AtrilApp(
+    links: StateFlow<String?>,
+    onLinkHandled: () -> Unit,
+    version: String,
+    viewModel: AppViewModel = hiltViewModel(),
+) {
+    val mode by viewModel.mode.collectAsStateWithLifecycle()
+    val pairedHost by viewModel.host.collectAsStateWithLifecycle()
+    val link by links.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val backStack = rememberNavBackStack(Screen.Starting)
+    var welcomeMessage by rememberSaveable { mutableStateOf<WelcomeMessage?>(null) }
+    var replaceWith by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(mode) {
+        val root =
+            when (val current = mode) {
+                AppMode.Starting -> Screen.Starting
+                is AppMode.Connect -> Screen.Welcome(current.unpairedFrom)
+                AppMode.Live -> Screen.Live
+            }
+        if (backStack.firstOrNull() != root) {
+            backStack.clear()
+            backStack.add(root)
+        }
+    }
+
+    fun goBack() {
+        if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+    }
+
+    fun push(screen: Screen) {
+        if (backStack.lastOrNull() is Screen.Pairing &&
+            screen is Screen.Pairing
+        ) {
+            backStack.removeAt(backStack.lastIndex)
+        }
+        backStack.add(screen)
+    }
+
+    fun showMessage(message: WelcomeMessage) {
+        welcomeMessage = message
+        if (backStack.lastOrNull() is Screen.Welcome) return
+        if (mode is AppMode.Connect) {
+            while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+        } else {
+            push(Screen.Welcome())
+        }
+    }
+
+    fun openPairing(raw: String) {
+        val parsed = PairingLink.parse(raw)
+        if (parsed == null) {
+            showMessage(WelcomeMessage.ForeignQr)
+            return
+        }
+        welcomeMessage = null
+        val current = pairedHost
+        when {
+            LocalNetworkAccess.isMissing(context) -> push(Screen.Permission(AfterPermission.Pair, raw))
+            current != null && !current.revoked && current.id != parsed.hostId -> replaceWith = raw
+            else -> push(Screen.Pairing(raw))
+        }
+    }
+
+    val scanner =
+        rememberQrScanner { result ->
+            when (result) {
+                is QrScan.Scanned -> result.raw?.let(::openPairing) ?: showMessage(WelcomeMessage.ForeignQr)
+                QrScan.Unavailable -> showMessage(WelcomeMessage.ScannerUnavailable)
+                QrScan.Cancelled -> Unit
+            }
+        }
+
+    fun startScan() {
+        if (LocalNetworkAccess.isMissing(context)) {
+            push(Screen.Permission(AfterPermission.Scan))
+        } else {
+            welcomeMessage = null
+            scanner()
+        }
+    }
+
+    fun openAddress() {
+        welcomeMessage = null
+        push(if (LocalNetworkAccess.isMissing(context)) Screen.Permission(AfterPermission.Address) else Screen.Address)
+    }
+
+    LaunchedEffect(link, mode) {
+        val raw = link
+        if (raw != null && mode != AppMode.Starting) {
+            onLinkHandled()
+            openPairing(raw)
+        }
+    }
+
+    NavDisplay(
+        backStack = backStack,
+        onBack = { goBack() },
+        entryDecorators =
+            listOf(
+                rememberSaveableStateHolderNavEntryDecorator(),
+                rememberViewModelStoreNavEntryDecorator(),
+            ),
+        entryProvider =
+            entryProvider {
+                entry<Screen.Starting> {
+                    Box(Modifier.fillMaxSize().background(AtrilTheme.colors.background))
+                }
+                entry<Screen.Welcome> { key ->
+                    WelcomeScreen(
+                        key.unpairedFrom,
+                        welcomeMessage,
+                        onScan = ::startScan,
+                        onEnterAddress = ::openAddress,
+                    )
+                }
+                entry<Screen.Address> {
+                    val pairing: ConnectViewModel = hiltViewModel()
+                    val state by pairing.state.collectAsStateWithLifecycle()
+                    LaunchedEffect(state) {
+                        if (state is PairingUiState.Paired && mode == AppMode.Live) goBack()
+                    }
+                    AddressScreen(state, onSubmit = pairing::pair, onBack = ::goBack)
+                }
+                entry<Screen.Pairing> { key ->
+                    val pairing: ConnectViewModel = hiltViewModel()
+                    val state by pairing.state.collectAsStateWithLifecycle()
+                    val parsed = remember(key) { PairingLink.parse(key.link) }
+                    LaunchedEffect(key) {
+                        if (parsed != null && pairing.state.value == PairingUiState.Idle) pairing.pair(parsed)
+                    }
+                    LaunchedEffect(state) {
+                        if (state is PairingUiState.Paired && mode == AppMode.Live) goBack()
+                    }
+                    PairingScreen(
+                        state,
+                        parsed?.name.orEmpty(),
+                        onScanAgain = ::startScan,
+                        onEnterAddress = ::openAddress,
+                        onBack = ::goBack,
+                    )
+                }
+                entry<Screen.Permission> { key ->
+                    LocalNetworkPermissionScreen(onGranted = {
+                        backStack.remove(key)
+                        when (key.then) {
+                            AfterPermission.Scan -> startScan()
+                            AfterPermission.Address -> openAddress()
+                            AfterPermission.Pair -> key.link?.let(::openPairing)
+                        }
+                    })
+                }
+                entry<Screen.Live> {
+                    var missing by remember { mutableStateOf(LocalNetworkAccess.isMissing(context)) }
+                    if (missing) {
+                        LocalNetworkPermissionScreen(onGranted = { missing = false })
+                    } else {
+                        LiveRoute(
+                            onScanQr = ::startScan,
+                            onEnterAddress = ::openAddress,
+                            onOpenSettings = { push(Screen.Settings) },
+                        )
+                    }
+                }
+                entry<Screen.Settings> {
+                    SettingsRoute(version = version, onBack = ::goBack)
+                }
+            },
+    )
+
+    val pendingReplace = replaceWith?.let(PairingLink::parse)
+    if (pendingReplace != null) {
+        ReplaceHostDialog(
+            newHost = pendingReplace.name,
+            currentHost = pairedHost?.name.orEmpty(),
+            onConfirm = {
+                val raw = replaceWith
+                replaceWith = null
+                if (raw != null) push(Screen.Pairing(raw))
+            },
+            onDismiss = { replaceWith = null },
+        )
+    }
+}
