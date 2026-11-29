@@ -33,8 +33,7 @@ dotnet run --project desktop/tools/Atril.DemoServer -- --pairing-code 123456
 cd android; .\gradlew.bat testDebugUnitTest :app:installDebug
 ```
 
-El release local se arma con `.	ools
-elease.ps1 -Version <x.y.z>` (la primera vez, con `-CreateKeystore`). El resto de los comandos y las reglas de trabajo están en [AGENTS.md](AGENTS.md).
+El release local se arma con `.\tools\release.ps1 -Version <x.y.z>` (la primera vez, con `-CreateKeystore`). El resto de los comandos y las reglas de trabajo están en [AGENTS.md](AGENTS.md).
 
 ## Documentación
 
