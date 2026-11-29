@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Atril.App.Platform;
 using Atril.Core.Storage;
 using Microsoft.Extensions.Logging;
 using Velopack;
@@ -10,7 +11,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        VelopackApp.Build().Run();
+        VelopackApp.Build().OnBeforeUninstallFastCallback(_ => FirstRun.Uninstall()).Run();
         var options = LaunchOptions.Parse(args);
         ApplicationConfiguration.Initialize();
 
@@ -28,10 +29,16 @@ internal static class Program
             return SelfTestMode.Run(serilog);
         }
 
+        if (options.Diagnose)
+        {
+            return DiagnoseMode.Run();
+        }
+
         using var mutex = new Mutex(initiallyOwned: true, SingleInstance.MutexName, out var created);
         if (!created)
         {
             ProgramLog.AlreadyRunning(logger);
+            InstanceSignal.NotifyRunningInstance();
             return 0;
         }
 
@@ -39,8 +46,14 @@ internal static class Program
         process.PriorityClass = ProcessPriorityClass.BelowNormal;
 
         var host = AtrilHost.Create(options, serilog, loggers);
-        host.StartAsync().GetAwaiter().GetResult();
-        using (var tray = new TrayContext(host))
+        var firstRun = FirstRun.Run(host.Settings);
+        var listening = host.StartAsync().GetAwaiter().GetResult();
+        if (!listening)
+        {
+            ProgramLog.PortInUse(logger, host.Settings.Port);
+        }
+
+        using (var tray = new TrayContext(host, listening, openWindow: firstRun || !options.Minimized))
         {
             Application.Run(tray);
         }
@@ -75,4 +88,7 @@ internal static partial class ProgramLog
 
     [LoggerMessage(EventId = 4, Level = LogLevel.Critical, Message = "Unhandled exception")]
     public static partial void Unhandled(ILogger logger, Exception? exception);
+
+    [LoggerMessage(EventId = 5, Level = LogLevel.Error, Message = "Port {Port} is in use; the server is not listening")]
+    public static partial void PortInUse(ILogger logger, int port);
 }

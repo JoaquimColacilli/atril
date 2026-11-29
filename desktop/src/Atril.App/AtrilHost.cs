@@ -19,7 +19,10 @@ internal sealed class AtrilHost : IAsyncDisposable
 {
     private readonly IDisposable _source;
 
+    private static readonly TimeSpan DemoAdvance = TimeSpan.FromSeconds(5);
+
     private AtrilHost(
+        TimeProvider time,
         HostSettings settings,
         StateStore state,
         JsonDeviceRegistry devices,
@@ -28,6 +31,7 @@ internal sealed class AtrilHost : IAsyncDisposable
         ConnectionTracker connections,
         WebApplication server)
     {
+        Time = time;
         Settings = settings;
         State = state;
         Devices = devices;
@@ -37,6 +41,8 @@ internal sealed class AtrilHost : IAsyncDisposable
         Server = server;
         _source = (IDisposable)presentations;
     }
+
+    public TimeProvider Time { get; }
 
     public HostSettings Settings { get; }
 
@@ -74,15 +80,16 @@ internal sealed class AtrilHost : IAsyncDisposable
                 builder.Services.AddSerilog(serilog, dispose: false);
             });
 
-        return new AtrilHost(settings, state, devices, pairing, presentations, connections, server);
+        return new AtrilHost(time, settings, state, devices, pairing, presentations, connections, server);
     }
 
-    public async Task StartAsync()
+    public async Task<bool> StartAsync()
     {
         switch (Presentations)
         {
             case DemoPresentationSource demo:
                 demo.Start();
+                demo.StartAutoAdvance(DemoAdvance);
                 break;
             case PowerPointPresentationSource powerPoint:
                 powerPoint.Start();
@@ -91,7 +98,15 @@ internal sealed class AtrilHost : IAsyncDisposable
                 break;
         }
 
-        await Server.StartAsync();
+        try
+        {
+            await Server.StartAsync();
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
     }
 
     public async ValueTask DisposeAsync()

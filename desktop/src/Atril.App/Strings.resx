@@ -44,4 +44,157 @@
   <data name="SelfTestClosePowerPoint" xml:space="preserve">
     <value>Ahora cerrá PowerPoint con la X de su ventana y después tocá Aceptar. La autoprueba espera hasta 60 segundos para ver que se cierre del todo.</value>
   </data>
+  <data name="TrayConnect" xml:space="preserve">
+    <value>Conectar un dispositivo…</value>
+  </data>
+  <data name="TrayDevices" xml:space="preserve">
+    <value>Dispositivos vinculados</value>
+  </data>
+  <data name="TrayNoDevices" xml:space="preserve">
+    <value>Ninguno</value>
+  </data>
+  <data name="TrayUnpairDevice" xml:space="preserve">
+    <value>{0} · Desvincular</value>
+  </data>
+  <data name="TrayAutoStart" xml:space="preserve">
+    <value>Iniciar con Windows</value>
+  </data>
+  <data name="TrayRegenerate" xml:space="preserve">
+    <value>Regenerar diapositivas</value>
+  </data>
+  <data name="TrayRepair" xml:space="preserve">
+    <value>Reparar la conexión de red</value>
+  </data>
+  <data name="TrayDiagnose" xml:space="preserve">
+    <value>Diagnóstico…</value>
+  </data>
+  <data name="TrayOpenLog" xml:space="preserve">
+    <value>Abrir registro</value>
+  </data>
+  <data name="TrayReady" xml:space="preserve">
+    <value>Atril · Listo · {0}</value>
+  </data>
+  <data name="TrayShow" xml:space="preserve">
+    <value>Atril · Diapositiva {0} de {1} · {2}</value>
+  </data>
+  <data name="TrayShowHidden" xml:space="preserve">
+    <value>Atril · Diapositiva oculta · {0}</value>
+  </data>
+  <data name="TrayPreparing" xml:space="preserve">
+    <value>Atril · Preparando {0} de {1}</value>
+  </data>
+  <data name="TrayProblem" xml:space="preserve">
+    <value>Atril · La tablet no puede conectarse: {0}</value>
+  </data>
+  <data name="TrayPowerPointHidden" xml:space="preserve">
+    <value>Atril · PowerPoint está abierto pero Atril no lo ve: hacé clic en otra ventana y volvé (antes de empezar la presentación)</value>
+  </data>
+  <data name="TrayMissingImages" xml:space="preserve">
+    <value>Atril · Faltan {0} imágenes: se generan cuando termine la presentación</value>
+  </data>
+  <data name="DevicesOne" xml:space="preserve">
+    <value>1 dispositivo</value>
+  </data>
+  <data name="DevicesMany" xml:space="preserve">
+    <value>{0} dispositivos</value>
+  </data>
+  <data name="ProblemPublicNetwork" xml:space="preserve">
+    <value>la red está como Pública</value>
+  </data>
+  <data name="ProblemFirewallMissing" xml:space="preserve">
+    <value>falta el permiso del firewall</value>
+  </data>
+  <data name="ProblemPortInUse" xml:space="preserve">
+    <value>otro programa usa el puerto {0}</value>
+  </data>
+  <data name="ProblemNoNetwork" xml:space="preserve">
+    <value>la notebook no tiene red</value>
+  </data>
+  <data name="RepairOk" xml:space="preserve">
+    <value>Todo en orden</value>
+  </data>
+  <data name="ConnectWindowTitle" xml:space="preserve">
+    <value>Atril</value>
+  </data>
+  <data name="ConnectTitle" xml:space="preserve">
+    <value>Conectá la tablet</value>
+  </data>
+  <data name="ConnectBody" xml:space="preserve">
+    <value>Abrí Atril en la tablet y escaneá este código, o tocá Ingresar la dirección y escribí la dirección y el número.</value>
+  </data>
+  <data name="ConnectExpires" xml:space="preserve">
+    <value>Vence en {0}</value>
+  </data>
+  <data name="ConnectExpired" xml:space="preserve">
+    <value>Venció</value>
+  </data>
+  <data name="ConnectRenew" xml:space="preserve">
+    <value>Renovar</value>
+  </data>
+  <data name="ConnectNetwork" xml:space="preserve">
+    <value>Red: {0} · {1}</value>
+  </data>
+  <data name="ConnectNoNetwork" xml:space="preserve">
+    <value>Red: sin conexión</value>
+  </data>
+  <data name="ConnectPowerPoint" xml:space="preserve">
+    <value>PowerPoint: {0}</value>
+  </data>
+  <data name="ConnectPowerPointClosed" xml:space="preserve">
+    <value>PowerPoint: cerrado</value>
+  </data>
+  <data name="ConnectPowerPointHidden" xml:space="preserve">
+    <value>PowerPoint está abierto pero Atril no lo ve: hacé clic en otra ventana y volvé (antes de empezar la presentación).</value>
+  </data>
+  <data name="ConnectImages" xml:space="preserve">
+    <value>{0} de {1} listas</value>
+  </data>
+  <data name="ConnectMissingImages" xml:space="preserve">
+    <value>Faltan {0} imágenes: esperá antes de empezar la presentación</value>
+  </data>
+  <data name="ConnectDevicesNone" xml:space="preserve">
+    <value>Ningún dispositivo vinculado</value>
+  </data>
+  <data name="ConnectDevicesOne" xml:space="preserve">
+    <value>1 dispositivo vinculado</value>
+  </data>
+  <data name="ConnectDevicesMany" xml:space="preserve">
+    <value>{0} dispositivos vinculados</value>
+  </data>
+  <data name="ConnectVersion" xml:space="preserve">
+    <value>v{0}</value>
+  </data>
+  <data name="ConnectProblemTitle" xml:space="preserve">
+    <value>La tablet no puede conectarse</value>
+  </data>
+  <data name="ConnectProblemPublic" xml:space="preserve">
+    <value>Esta red está como Pública y Windows bloquea la conexión. Cambiala a Privada.</value>
+  </data>
+  <data name="ConnectProblemFirewall" xml:space="preserve">
+    <value>Windows todavía no dio permiso para que la tablet se conecte.</value>
+  </data>
+  <data name="ConnectProblemPort" xml:space="preserve">
+    <value>Otro programa usa el puerto {0}. Cerralo y volvé a abrir Atril.</value>
+  </data>
+  <data name="ConnectProblemNoNetwork" xml:space="preserve">
+    <value>La notebook no está conectada a ninguna red. Conectala al Wi-Fi de la iglesia.</value>
+  </data>
+  <data name="ConnectFixPublic" xml:space="preserve">
+    <value>Cambiar a Privada</value>
+  </data>
+  <data name="ConnectFixFirewall" xml:space="preserve">
+    <value>Pedir permiso de nuevo</value>
+  </data>
+  <data name="FirstRunFirewall" xml:space="preserve">
+    <value>Para que la tablet vea las diapositivas, Windows te va a pedir permiso. Hacé clic en Sí.</value>
+  </data>
+  <data name="FirstRunPublicNetwork" xml:space="preserve">
+    <value>Esta red está como Pública y Windows bloquea la conexión. Cambiala a Privada.
+
+Tocá Aceptar para abrir la configuración de red.</value>
+  </data>
+  <data name="DiagnoseSaved" xml:space="preserve">
+    <value>El diagnóstico quedó en:
+{0}</value>
+  </data>
 </root>
