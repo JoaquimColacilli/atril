@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AppName" xml:space="preserve">
+    <value>Atril</value>
+  </data>
+  <data name="TrayExit" xml:space="preserve">
+    <value>Salir</value>
+  </data>
+  <data name="TrayWaitingPowerPoint" xml:space="preserve">
+    <value>Atril · Esperando PowerPoint</value>
+  </data>
+  <data name="SelfTestTitle" xml:space="preserve">
+    <value>Autoprueba de Atril</value>
+  </data>
+  <data name="SelfTestPassed" xml:space="preserve">
+    <value>La autoprueba terminó bien. El informe quedó en:
+{0}</value>
+  </data>
+  <data name="SelfTestFailed" xml:space="preserve">
+    <value>La autoprueba encontró problemas. Mandale este informe a Joaco:
+{0}</value>
+  </data>
+  <data name="SelfTestNotInstalled" xml:space="preserve">
+    <value>PowerPoint no está instalado en esta notebook.</value>
+  </data>
+  <data name="SelfTestPresentationsOpen" xml:space="preserve">
+    <value>Hay presentaciones abiertas en PowerPoint. Cerralas y volvé a correr la autoprueba: Atril no toca tu trabajo.</value>
+  </data>
+  <data name="SelfTestAtrilRunning" xml:space="preserve">
+    <value>Atril está abierto en la bandeja. Hacé clic derecho en el ícono de Atril, elegí Salir y volvé a correr la autoprueba.</value>
+  </data>
+  <data name="SelfTestClosePowerPoint" xml:space="preserve">
+    <value>Ahora cerrá PowerPoint con la X de su ventana y después tocá Aceptar. La autoprueba espera hasta 60 segundos para ver que se cierre del todo.</value>
+  </data>
+</root>
