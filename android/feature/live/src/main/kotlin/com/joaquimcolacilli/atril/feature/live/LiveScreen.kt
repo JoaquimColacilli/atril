@@ -117,6 +117,7 @@ fun LiveScreen(
                 LiveMetrics.Phone
             }
         val wide = maxWidth.value >= MEDIUM_MIN_DP && maxWidth > maxHeight
+        val short = maxHeight.value < SHORT_MAX_DP
         val side = if (maxWidth.value >= EXPANDED_MIN_DP) 0.35f else 0.40f
         when (state) {
             LiveUiState.Loading -> {}
@@ -190,7 +191,7 @@ fun LiveScreen(
 
             is LiveUiState.Slides -> {
                 LiveControls(metrics, settings, actions, controlsVisible) {
-                    Slides(state, settings, metrics, wide, side, actions)
+                    Slides(state, settings, metrics, wide, side, short, actions)
                 }
             }
         }
@@ -250,6 +251,7 @@ private fun Slides(
     metrics: LiveMetrics,
     wide: Boolean,
     sideFraction: Float,
+    short: Boolean,
     actions: LiveActions,
 ) {
     val slide = state.slide
@@ -286,7 +288,15 @@ private fun Slides(
                 }
                 if (hasSide) {
                     Spacer(Modifier.width(metrics.margin))
-                    SidePanel(slide, state.source, settings, metrics, notes, Modifier.weight(side).fillMaxHeight())
+                    SidePanel(
+                        slide,
+                        state.source,
+                        settings,
+                        metrics,
+                        notes,
+                        notes.large || short,
+                        Modifier.weight(side).fillMaxHeight(),
+                    )
                 }
             }
         } else {
@@ -643,13 +653,14 @@ private fun SidePanel(
     settings: LiveSettings,
     metrics: LiveMetrics,
     notes: NotesSize,
+    compactNext: Boolean,
     modifier: Modifier,
 ) {
     val panel = AtrilTheme.colors.surface
     Column(modifier.background(panel, RoundedCornerShape(metrics.slideRadius)).padding(20.dp)) {
         if (settings.showNext) {
             val next = slide.next
-            if (notes.large) {
+            if (compactNext) {
                 Text(
                     text =
                         if (next is NextContent.Slide) {
@@ -791,6 +802,7 @@ private fun Notes(
 private const val TABLET_MIN_DP = 600f
 private const val MEDIUM_MIN_DP = 600f
 private const val EXPANDED_MIN_DP = 840f
+private const val SHORT_MAX_DP = 480f
 private const val LARGE_NOTES_SP = 32f
 private const val TICK_MILLIS = 1_000L
 private const val SLIDE_FADE_MILLIS = 160
