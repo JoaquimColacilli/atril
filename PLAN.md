@@ -39,6 +39,18 @@ El agente actualiza esta tabla a medida que avanza.
 | 7 | Ajustes, ícono y pulido | hecho |
 | 8 | Release v0.1.0 | hecho: merge, tag y release desde el último commit de `feature/mvp` |
 
+## v0.1.1 — Vista en vivo
+
+Pedido de Joaco después de probar con PowerPoint real: ver lado a lado lo que se proyecta (paso a paso) y la diapositiva completa (ADR-0011). Rama `feature/pantalla-real`, un PR.
+
+| Paso | Estado |
+|---|---|
+| Contrato (`show.current.screen`, `/v1/live`) y host (captura, eventos en STA propio, autoprueba) | hecho |
+| App: "EN PANTALLA" y "COMPLETA" lado a lado, siguiente y notas abajo | hecho |
+| Autoprueba en la ThinkPad con PowerPoint (captura, latencia, CPU) | pendiente |
+| Celular por adb | pendiente |
+| `/review`, merge y release v0.1.1 (prerelease) | pendiente |
+
 ## Alcance de v1
 
 **Incluye**
@@ -220,7 +232,7 @@ Cada hito termina con su DoD cumplido, commits pusheados y la fila de la tabla a
 | La tablet tiene Android 6 y no puede instalar la app (`minSdk 24`) | Baja | Alto | Joaco confirma la versión antes; si es Android 6, build aparte con Compose viejo (ADR-0010) |
 | Capturas de Roborazzi distintas entre Windows y Linux | Media | Bajo | Fuente propia empaquetada; si persiste, grabarlas en CI |
 | SmartScreen al instalar sin firma | Alta | Bajo | Pasos en el README |
-| Pérdida de la keystore | Baja | Alto | Backup que hace Joaco |
+| Pérdida de la keystore | Baja | Alto | Queda solo en la PC de Joaco, sin copia externa (su decisión): si se pierde, se reinstala la app y se vuelve a emparejar |
 | Minutos de CI del plan gratuito | Media | Medio | Todo en ubuntu; sin CI para docs; corridas viejas canceladas |
 
 ## Lo que solo puede hacer Joaco
