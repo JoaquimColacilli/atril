@@ -33,12 +33,15 @@ public interface IDeviceRegistry
 public sealed class JsonDeviceRegistry : IDeviceRegistry
 {
     private static readonly TimeSpan LastSeenWriteInterval = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan LoadRetryDelay = TimeSpan.FromMilliseconds(200);
+    private const int LoadAttempts = 3;
 
     private readonly string _path;
     private readonly TimeProvider _time;
     private readonly Lock _gate = new();
     private readonly Dictionary<string, DateTimeOffset> _persistedLastSeen = new(StringComparer.Ordinal);
     private readonly List<PairedDevice> _devices;
+    private bool _readOnly;
 
     public JsonDeviceRegistry(string path, TimeProvider time)
     {
@@ -105,7 +108,18 @@ public sealed class JsonDeviceRegistry : IDeviceRegistry
             _devices[index] = _devices[index] with { LastSeen = now };
             if (!_persistedLastSeen.TryGetValue(deviceId, out var persisted) || now - persisted >= LastSeenWriteInterval)
             {
-                Save();
+                try
+                {
+                    Save();
+                }
+                catch (IOException)
+                {
+                    _persistedLastSeen[deviceId] = now;
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    _persistedLastSeen[deviceId] = now;
+                }
             }
         }
     }
@@ -137,20 +151,37 @@ public sealed class JsonDeviceRegistry : IDeviceRegistry
             return [];
         }
 
-        try
+        for (var attempt = 1; ; attempt++)
         {
-            var file = JsonSerializer.Deserialize(File.ReadAllText(_path), StorageJsonContext.Default.DeviceFile);
-            return file?.Devices.ToList() ?? [];
-        }
-        catch (JsonException)
-        {
-            File.Move(_path, _path + ".bad", overwrite: true);
-            return [];
+            try
+            {
+                var file = JsonSerializer.Deserialize(File.ReadAllText(_path), StorageJsonContext.Default.DeviceFile);
+                return file?.Devices.ToList() ?? [];
+            }
+            catch (JsonException)
+            {
+                File.Move(_path, _path + ".bad", overwrite: true);
+                return [];
+            }
+            catch (IOException) when (attempt < LoadAttempts)
+            {
+                Thread.Sleep(LoadRetryDelay);
+            }
+            catch (IOException)
+            {
+                _readOnly = true;
+                return [];
+            }
         }
     }
 
     private void Save()
     {
+        if (_readOnly)
+        {
+            return;
+        }
+
         AtomicFile.WriteAllText(_path, JsonSerializer.Serialize(new DeviceFile(1, [.. _devices]), StorageJsonContext.Default.DeviceFile));
         RememberPersisted();
     }
