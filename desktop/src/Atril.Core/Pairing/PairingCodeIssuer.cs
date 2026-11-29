@@ -8,6 +8,7 @@ public sealed record PairingCode(string Value, DateTimeOffset ExpiresAt);
 
 public sealed class PairingCodeIssuer
 {
+    private const int MaxWrongCodes = 10;
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
 
     private readonly TimeProvider _time;
@@ -15,6 +16,7 @@ public sealed class PairingCodeIssuer
     private readonly bool _fixed;
     private readonly Lock _gate = new();
     private PairingCode? _current;
+    private int _wrongCodes;
 
     public PairingCodeIssuer(TimeProvider time, Func<int>? nextNumber = null)
         : this(time, nextNumber ?? (() => RandomNumberGenerator.GetInt32(0, 1_000_000)), isFixed: false)
@@ -65,6 +67,7 @@ public sealed class PairingCodeIssuer
 
             var value = (_nextNumber() % 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
             _current = new PairingCode(value, _time.GetUtcNow() + Lifetime);
+            _wrongCodes = 0;
             return _current;
         }
     }
@@ -88,6 +91,11 @@ public sealed class PairingCodeIssuer
 
             if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(code), Encoding.ASCII.GetBytes(current.Value)))
             {
+                if (!_fixed && ++_wrongCodes >= MaxWrongCodes)
+                {
+                    _current = null;
+                }
+
                 return false;
             }
 

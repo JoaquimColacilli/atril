@@ -71,6 +71,49 @@ public sealed class PairingCodeIssuerTests
     }
 
     [Fact]
+    public void TenWrongCodesInvalidateTheCode()
+    {
+        var issuer = new PairingCodeIssuer(_time, () => 482913);
+        issuer.Issue();
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            issuer.TryConsume("000000").ShouldBeFalse();
+        }
+
+        issuer.Current.ShouldBeNull();
+        issuer.TryConsume("482913").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void NineWrongCodesStillAllowTheRightOne()
+    {
+        var issuer = new PairingCodeIssuer(_time, () => 482913);
+        issuer.Issue();
+        for (var attempt = 0; attempt < 9; attempt++)
+        {
+            issuer.TryConsume("000000").ShouldBeFalse();
+        }
+
+        issuer.TryConsume("482913").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void RenewingResetsTheWrongCodeCount()
+    {
+        var issuer = new PairingCodeIssuer(_time, () => 482913);
+        issuer.Issue();
+        for (var attempt = 0; attempt < 9; attempt++)
+        {
+            issuer.TryConsume("000000").ShouldBeFalse();
+        }
+
+        issuer.Issue();
+        issuer.TryConsume("000000").ShouldBeFalse();
+
+        issuer.TryConsume("482913").ShouldBeTrue();
+    }
+
+    [Fact]
     public void FixedCodeNeverExpiresAndCanBeReused()
     {
         var issuer = PairingCodeIssuer.Fixed("123456", _time);

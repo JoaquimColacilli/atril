@@ -54,6 +54,42 @@ public sealed class PairingAttemptLimiterTests
     }
 
     [Fact]
+    public void AttemptsCountBeforeTheirResultArrives()
+    {
+        var limiter = new PairingAttemptLimiter(_time);
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            limiter.TryBegin(Phone, out _).ShouldBeTrue();
+        }
+
+        limiter.TryBegin(Phone, out var retryAfter).ShouldBeFalse();
+        retryAfter.ShouldBe(TimeSpan.FromMinutes(5));
+    }
+
+    [Fact]
+    public void ASuccessfulAttemptDoesNotCount()
+    {
+        var limiter = new PairingAttemptLimiter(_time);
+        for (var attempt = 0; attempt < 6; attempt++)
+        {
+            limiter.TryBegin(Phone, out _).ShouldBeTrue();
+            limiter.Succeeded(Phone);
+        }
+
+        limiter.IsBlocked(Phone, out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IPv6AddressesInTheSameSlash64ShareTheLimit()
+    {
+        var limiter = new PairingAttemptLimiter(_time);
+        Fail(limiter, IPAddress.Parse("fe80::1"), 5);
+
+        limiter.IsBlocked(IPAddress.Parse("fe80::abcd:1234"), out _).ShouldBeTrue();
+        limiter.IsBlocked(IPAddress.Parse("fe80:0:0:1::1"), out _).ShouldBeFalse();
+    }
+
+    [Fact]
     public void AddressesAreIndependent()
     {
         var limiter = new PairingAttemptLimiter(_time);
