@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -31,8 +32,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.painterResource
@@ -57,8 +57,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.joaquimcolacilli.atril.core.data.LiveSettings
 import com.joaquimcolacilli.atril.core.designsystem.AtrilTheme
 import com.joaquimcolacilli.atril.core.designsystem.LiveMetrics
@@ -142,91 +144,126 @@ private fun ControlsBar(
     onUse: () -> Unit,
 ) {
     val colors = AtrilTheme.colors
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .background(colors.surfaceRaised)
-                .windowInsetsPadding(
-                    WindowInsets.systemBarsIgnoringVisibility
-                        .union(WindowInsets.displayCutout)
-                        .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-                ).padding(horizontal = if (metrics == LiveMetrics.Tablet) metrics.margin else 4.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(0.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val smaller = stringResource(R.string.control_smaller)
+    val larger = stringResource(R.string.control_larger)
+    val next = stringResource(R.string.control_next)
+    val notes = stringResource(R.string.control_notes)
+    val options = stringResource(R.string.control_settings)
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .background(colors.surfaceRaised)
+            .windowInsetsPadding(
+                WindowInsets.systemBarsIgnoringVisibility
+                    .union(WindowInsets.displayCutout)
+                    .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+            ).padding(horizontal = if (metrics == LiveMetrics.Tablet) metrics.margin else 4.dp, vertical = 8.dp),
     ) {
-        ControlButton(
-            Modifier.weight(1f),
-            metrics,
-            stringResource(R.string.control_smaller),
-            selected = null,
-            onClick = {
-                actions.onNotesSize(metrics, -1)
-                onUse()
-            },
-        ) { tint ->
-            Text(
-                stringResource(R.string.control_letter),
-                fontSize = 16.sp,
-                color = tint,
-                style = MaterialTheme.typography.titleSmall,
+        val labelStyle =
+            fittingStyle(
+                listOf(smaller, larger, next, notes, options),
+                if (metrics ==
+                    LiveMetrics.Tablet
+                ) {
+                    MaterialTheme.typography.labelMedium
+                } else {
+                    MaterialTheme.typography.labelSmall
+                },
+                maxWidth / CONTROL_COUNT - BUTTON_PADDING * 2,
             )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            ControlButton(
+                Modifier.weight(1f),
+                smaller,
+                labelStyle,
+                selected = null,
+                onClick = {
+                    actions.onNotesSize(metrics, -1)
+                    onUse()
+                },
+            ) { tint -> Letter(SMALL_LETTER, tint) }
+            ControlButton(
+                Modifier.weight(1f),
+                larger,
+                labelStyle,
+                selected = null,
+                onClick = {
+                    actions.onNotesSize(metrics, 1)
+                    onUse()
+                },
+            ) { tint -> Letter(LARGE_LETTER, tint) }
+            ControlButton(
+                Modifier.weight(1f),
+                next,
+                labelStyle,
+                selected = settings.showNext,
+                onClick = {
+                    actions.onToggleNext()
+                    onUse()
+                },
+            ) { tint -> Icon(painterResource(DesignR.drawable.ic_next_panel), null, tint = tint) }
+            ControlButton(
+                Modifier.weight(1f),
+                notes,
+                labelStyle,
+                selected = settings.showNotes,
+                onClick = {
+                    actions.onToggleNotes()
+                    onUse()
+                },
+            ) { tint -> Icon(painterResource(DesignR.drawable.ic_notes), null, tint = tint) }
+            ControlButton(
+                Modifier.weight(1f),
+                options,
+                labelStyle,
+                selected = null,
+                onClick = {
+                    onUse()
+                    actions.onOpenSettings()
+                },
+            ) { tint -> Icon(painterResource(DesignR.drawable.ic_settings), null, tint = tint) }
         }
-        ControlButton(
-            Modifier.weight(1f),
-            metrics,
-            stringResource(R.string.control_larger),
-            selected = null,
-            onClick = {
-                actions.onNotesSize(metrics, 1)
-                onUse()
-            },
-        ) { tint ->
-            Text(
-                stringResource(R.string.control_letter),
-                fontSize = 26.sp,
-                color = tint,
-                style = MaterialTheme.typography.titleSmall,
-            )
-        }
-        ControlButton(
-            Modifier.weight(1f),
-            metrics,
-            stringResource(R.string.control_next),
-            selected = settings.showNext,
-            onClick = {
-                actions.onToggleNext()
-                onUse()
-            },
-        ) { tint -> Icon(painterResource(DesignR.drawable.ic_next_panel), null, tint = tint) }
-        ControlButton(
-            Modifier.weight(1f),
-            metrics,
-            stringResource(R.string.control_notes),
-            selected = settings.showNotes,
-            onClick = {
-                actions.onToggleNotes()
-                onUse()
-            },
-        ) { tint -> Icon(painterResource(DesignR.drawable.ic_notes), null, tint = tint) }
-        ControlButton(
-            Modifier.weight(1f),
-            metrics,
-            stringResource(R.string.control_settings),
-            selected = null,
-            onClick = {
-                onUse()
-                actions.onOpenSettings()
-            },
-        ) { tint -> Icon(painterResource(DesignR.drawable.ic_settings), null, tint = tint) }
     }
+}
+
+@Composable
+private fun fittingStyle(
+    labels: List<String>,
+    base: TextStyle,
+    width: Dp,
+): TextStyle {
+    val measurer = rememberTextMeasurer()
+    val available = with(LocalDensity.current) { width.toPx() }
+    return remember(labels, base, available, measurer) {
+        var style = base
+        repeat(FIT_ATTEMPTS) {
+            val widest = labels.maxOf { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width }
+            if (widest > available) {
+                style = style.copy(fontSize = style.fontSize * (available / widest))
+            }
+        }
+        style
+    }
+}
+
+@Composable
+private fun Letter(
+    size: Dp,
+    tint: Color,
+) {
+    val fontSize = with(LocalDensity.current) { size.toSp() }
+    Text(
+        stringResource(R.string.control_letter),
+        color = tint,
+        style = MaterialTheme.typography.titleSmall.copy(fontSize = fontSize, lineHeight = fontSize),
+    )
 }
 
 @Composable
 private fun ControlButton(
     modifier: Modifier,
-    metrics: LiveMetrics,
     label: String,
+    labelStyle: TextStyle,
     selected: Boolean?,
     onClick: () -> Unit,
     icon: @Composable (Color) -> Unit,
@@ -245,27 +282,13 @@ private fun ControlButton(
                 .heightIn(min = 64.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .then(interaction)
-                .padding(horizontal = 2.dp, vertical = 6.dp),
+                .padding(horizontal = BUTTON_PADDING, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { icon(tint) }
         Spacer(Modifier.height(4.dp))
-        val labelStyle =
-            if (metrics ==
-                LiveMetrics.Tablet
-            ) {
-                MaterialTheme.typography.labelMedium
-            } else {
-                MaterialTheme.typography.labelSmall
-            }
-        BasicText(
-            label,
-            style = labelStyle.copy(color = tint),
-            maxLines = 1,
-            softWrap = false,
-            autoSize = TextAutoSize.StepBased(minFontSize = MIN_LABEL_SP.sp, maxFontSize = labelStyle.fontSize),
-        )
+        Text(label, style = labelStyle, color = tint, maxLines = 1, softWrap = false)
         Spacer(Modifier.height(4.dp))
         Box(
             Modifier
@@ -276,7 +299,11 @@ private fun ControlButton(
     }
 }
 
+private val BUTTON_PADDING = 2.dp
+private val SMALL_LETTER = 16.dp
+private val LARGE_LETTER = 26.dp
+private const val CONTROL_COUNT = 5
+private const val FIT_ATTEMPTS = 3
 private const val HIDE_AFTER_MILLIS = 4_000L
-private const val MIN_LABEL_SP = 10
 private const val LONG_PRESS_MILLIS = 600L
 private const val STATE_FADE_MILLIS = 200
