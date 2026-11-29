@@ -17,7 +17,7 @@ internal sealed unsafe class DnsSdAdvertiser : IDisposable
     private readonly Lock _gate = new();
     private DNS_SERVICE_INSTANCE* _instance;
     private DNS_SERVICE_REGISTER_REQUEST* _request;
-    private GCHandle _completion;
+    private GCHandle _registered;
 
     public bool Available { get; private set; } = true;
 
@@ -40,9 +40,7 @@ internal sealed unsafe class DnsSdAdvertiser : IDisposable
                     return false;
                 }
 
-                var address = addresses[0];
-
-                uint ip4 = BitConverter.ToUInt32(address.GetAddressBytes(), 0);
+                uint ip4 = BitConverter.ToUInt32(addresses[0].GetAddressBytes(), 0);
                 var service = $"{name.Replace('.', '-')}.{ServiceType}";
                 var host = $"{Dns.GetHostName()}.local";
                 _instance = PInvoke.DnsServiceConstructInstance(service, host, ip4, null, (ushort)port, 0, 0, ["v", "id"], ["1", hostId]);
@@ -52,18 +50,16 @@ internal sealed unsafe class DnsSdAdvertiser : IDisposable
                     return false;
                 }
 
-                var completion = new ManualResetEventSlim();
-                _completion = GCHandle.Alloc(completion);
+                _registered = GCHandle.Alloc(new ManualResetEventSlim());
                 _request = (DNS_SERVICE_REGISTER_REQUEST*)NativeMemory.AllocZeroed((nuint)sizeof(DNS_SERVICE_REGISTER_REQUEST));
                 _request->Version = (uint)DNS_QUERY_OPTIONS.DNS_QUERY_REQUEST_VERSION1;
                 _request->pServiceInstance = _instance;
                 _request->pRegisterCompletionCallback = &OnCompleted;
-                _request->pQueryContext = (void*)GCHandle.ToIntPtr(_completion);
-                var status = PInvoke.DnsServiceRegister(_request, null);
-                Available = status == PInvoke.DNS_REQUEST_PENDING;
+                _request->pQueryContext = (void*)GCHandle.ToIntPtr(_registered);
+                Available = PInvoke.DnsServiceRegister(_request, null) == PInvoke.DNS_REQUEST_PENDING;
                 if (!Available)
                 {
-                    Release();
+                    Free(null);
                 }
 
                 return Available;
@@ -99,43 +95,77 @@ internal sealed unsafe class DnsSdAdvertiser : IDisposable
 
         if (context != null && GCHandle.FromIntPtr((nint)context).Target is ManualResetEventSlim completion)
         {
-            completion.Set();
+            try
+            {
+                completion.Set();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
         }
     }
 
     [SupportedOSPlatformGuard("windows10.0.18362")]
     private static bool Supported() => OperatingSystem.IsWindowsVersionAtLeast(10, 0, MinimumBuild);
 
+    private static bool Wait(GCHandle handle) =>
+        handle.IsAllocated && handle.Target is ManualResetEventSlim completion && completion.Wait(CompletionTimeout);
+
     private void Release()
     {
-        if (!Supported())
+        if (!Supported() || _request == null)
         {
             return;
         }
 
+        if (!Wait(_registered))
+        {
+            Abandon();
+            return;
+        }
+
+        var deregistered = GCHandle.Alloc(new ManualResetEventSlim());
+        _request->pQueryContext = (void*)GCHandle.ToIntPtr(deregistered);
+        if (PInvoke.DnsServiceDeRegister(_request, null) == PInvoke.DNS_REQUEST_PENDING && !Wait(deregistered))
+        {
+            Abandon();
+            return;
+        }
+
+        Free(deregistered);
+    }
+
+    private void Free(GCHandle? extra)
+    {
         if (_request != null)
         {
-            var completion = _completion.IsAllocated ? _completion.Target as ManualResetEventSlim : null;
-            completion?.Reset();
-            if (PInvoke.DnsServiceDeRegister(_request, null) == PInvoke.DNS_REQUEST_PENDING)
-            {
-                completion?.Wait(CompletionTimeout);
-            }
-
             NativeMemory.Free(_request);
-            _request = null;
         }
 
-        if (_instance != null)
+        if (_instance != null && Supported())
         {
             PInvoke.DnsServiceFreeInstance(_instance);
-            _instance = null;
         }
 
-        if (_completion.IsAllocated)
+        if (extra is { IsAllocated: true } other)
         {
-            (_completion.Target as IDisposable)?.Dispose();
-            _completion.Free();
+            (other.Target as IDisposable)?.Dispose();
+            other.Free();
         }
+
+        if (_registered.IsAllocated)
+        {
+            (_registered.Target as IDisposable)?.Dispose();
+            _registered.Free();
+        }
+
+        Abandon();
+    }
+
+    private void Abandon()
+    {
+        _request = null;
+        _instance = null;
+        _registered = default;
     }
 }
