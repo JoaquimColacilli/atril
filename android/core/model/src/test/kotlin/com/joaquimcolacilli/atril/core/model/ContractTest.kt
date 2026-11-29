@@ -2,6 +2,7 @@ package com.joaquimcolacilli.atril.core.model
 
 import kotlinx.serialization.KSerializer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -31,6 +32,23 @@ class ContractTest {
             val reencoded = roundTrip(file.name, text)
             assertEquals(file.name, AtrilJson.parseToJsonElement(text), AtrilJson.parseToJsonElement(reencoded))
         }
+    }
+
+    @Test
+    fun aStateFromAnOlderHostHasNoScreen() {
+        val text =
+            fixtures
+                .first { it.name == "state-running.json" }
+                .readText()
+                .replace(Regex(",\\s*\"screen\":\\s*\"[^\"]*\""), "")
+
+        assertNull(
+            AtrilJson
+                .decodeFromString(StateSnapshot.serializer(), text)
+                .show
+                ?.current
+                ?.screen,
+        )
     }
 
     @Test

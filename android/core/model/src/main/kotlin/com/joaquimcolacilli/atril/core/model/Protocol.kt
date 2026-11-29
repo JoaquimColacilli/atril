@@ -1,5 +1,7 @@
 package com.joaquimcolacilli.atril.core.model
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -130,6 +132,9 @@ data class CurrentSlide(
     val notes: String,
     val hidden: Boolean,
     val clicks: ClickProgress?,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault
+    val screen: String? = null,
 )
 
 @Serializable
