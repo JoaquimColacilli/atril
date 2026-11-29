@@ -62,6 +62,7 @@ sealed interface Screen : NavKey {
     @Serializable
     data class Pairing(
         val link: String,
+        val attempt: Long,
     ) : Screen
 
     @Serializable
@@ -127,6 +128,7 @@ fun AtrilApp(
     }
 
     fun push(screen: Screen) {
+        if (backStack.lastOrNull() == screen) return
         if (backStack.lastOrNull() is Screen.Pairing &&
             screen is Screen.Pairing
         ) {
@@ -159,7 +161,7 @@ fun AtrilApp(
         when {
             LocalNetworkAccess.isMissing(context) -> push(Screen.Permission(AfterPermission.Pair, raw, external))
             current != null && !current.revoked && (external || current.id != parsed.hostId) -> replaceWith = raw
-            else -> push(Screen.Pairing(raw))
+            else -> push(Screen.Pairing(raw, System.nanoTime()))
         }
     }
 
@@ -201,9 +203,11 @@ fun AtrilApp(
         welcomeMessage = null
         if (Build.VERSION.SDK_INT >= PICKER_API) {
             scope.launch {
-                runCatching { viewModel.discovery.pick().first() }
-                    .onSuccess { openCode(it, pickerApproved = true) }
-                    .onFailure { if (it is DiscoveryFailure) openFindList() }
+                try {
+                    openCode(viewModel.discovery.pick().first(), pickerApproved = true)
+                } catch (_: DiscoveryFailure) {
+                    openFindList()
+                }
             }
         } else {
             openFindList()
@@ -334,7 +338,7 @@ fun AtrilApp(
             onConfirm = {
                 val raw = replaceWith
                 replaceWith = null
-                if (raw != null) push(Screen.Pairing(raw))
+                if (raw != null) push(Screen.Pairing(raw, System.nanoTime()))
             },
             onDismiss = { replaceWith = null },
         )

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -42,7 +43,14 @@ object LocalNetworkAccess {
 fun LocalNetworkPermissionScreen(onGranted: () -> Unit) {
     val context = LocalContext.current
     val activity = LocalActivity.current
-    val granted by rememberUpdatedState(onGranted)
+    val onGrantedLatest by rememberUpdatedState(onGranted)
+    var done by remember { mutableStateOf(false) }
+    val granted = {
+        if (!done) {
+            done = true
+            onGrantedLatest()
+        }
+    }
     var denied by rememberSaveable { mutableStateOf(false) }
     var permanently by rememberSaveable { mutableStateOf(false) }
     val launcher =
