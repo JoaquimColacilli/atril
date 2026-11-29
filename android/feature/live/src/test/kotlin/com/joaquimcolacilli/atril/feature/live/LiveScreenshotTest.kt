@@ -45,6 +45,14 @@ class LiveScreenshotTest {
     fun clicksPendingTablet() = capture(live("state-running.json"))
 
     @Test
+    @Config(qualifiers = PHONE_LANDSCAPE)
+    fun clicksPendingPhoneLandscape() = capture(live("state-running.json"))
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun controlsPhone() = capture(live("state-running.json"), controls = true)
+
+    @Test
     @Config(qualifiers = PHONE)
     fun blackPhone() = capture(live("state-black.json"))
 
@@ -141,6 +149,7 @@ class LiveScreenshotTest {
     private companion object {
         const val PHONE = "es-rAR-w411dp-h891dp-port-hdpi"
         const val TABLET = "es-rAR-w1280dp-h800dp-land-mdpi"
+        const val PHONE_LANDSCAPE = "es-rAR-w891dp-h411dp-land-hdpi"
         const val NOW_MONOTONIC = 100_000L
         const val RECONNECTING_FOR_MILLIS = 5_000L
         const val WALL_NOW = 1_795_977_735_000L
