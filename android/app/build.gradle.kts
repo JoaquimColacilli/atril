@@ -5,6 +5,8 @@ plugins {
 }
 
 val atrilVersion = providers.gradleProperty("atril.version").getOrElse("0.1.0")
+val releaseKeystore = providers.environmentVariable("ATRIL_KEYSTORE")
+val releaseKeystorePassword = providers.environmentVariable("ATRIL_KEYSTORE_PASSWORD")
 val versionParts = atrilVersion.split(".").map(String::toInt)
 check(versionParts.size == 3) { "atril.version must be MAJOR.MINOR.PATCH" }
 
@@ -18,8 +20,22 @@ android {
     buildFeatures {
         buildConfig = true
     }
+    signingConfigs {
+        create("release") {
+            if (releaseKeystore.isPresent && releaseKeystorePassword.isPresent) {
+                storeFile = file(releaseKeystore.get())
+                storeType = "pkcs12"
+                storePassword = releaseKeystorePassword.get()
+                keyAlias = providers.environmentVariable("ATRIL_KEY_ALIAS").getOrElse("atril")
+                keyPassword = releaseKeystorePassword.get()
+            }
+        }
+    }
     buildTypes {
         release {
+            if (releaseKeystore.isPresent && releaseKeystorePassword.isPresent) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
