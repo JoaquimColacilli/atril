@@ -38,6 +38,8 @@ internal sealed class ConnectWindow : Form
     private readonly Label _images;
     private readonly Label _missing;
     private readonly Label _devices;
+    private readonly TableLayoutPanel _deviceList;
+    private string _deviceKey = string.Empty;
     private readonly System.Windows.Forms.Timer _clock;
     private PairingCode? _shown;
     private NetworkProblem? _currentProblem;
@@ -128,6 +130,9 @@ internal sealed class ConnectWindow : Form
         root.Controls.Add(Separator());
         _devices = Label(string.Empty, Font, Ink, new Padding(0, 12, 0, 8));
         root.Controls.Add(_devices);
+        _deviceList = Column();
+        _deviceList.Margin = new Padding(0, 0, 0, 8);
+        root.Controls.Add(_deviceList);
         var version = Label(Copy.ConnectVersion(_host.State.Current.Host.Version), Fonts.Ui(9f), Secondary, new Padding(0));
         version.Anchor = AnchorStyles.Right;
         root.Controls.Add(version);
@@ -210,6 +215,7 @@ internal sealed class ConnectWindow : Form
 
         _discovery.Visible = !_host.Discovery.Available;
         _devices.Text = Copy.ConnectDevices(status.Devices);
+        FillDevices();
         UpdatePairing();
     }
 
@@ -299,6 +305,48 @@ internal sealed class ConnectWindow : Form
         }
 
         return bitmap;
+    }
+
+    private void FillDevices()
+    {
+        var devices = _host.Devices.All;
+        var key = string.Join('|', devices.Select(device => device.Id));
+        if (key == _deviceKey)
+        {
+            return;
+        }
+
+        _deviceKey = key;
+        var old = _deviceList.Controls.Cast<Control>().ToArray();
+        _deviceList.SuspendLayout();
+        _deviceList.Controls.Clear();
+        foreach (var control in old)
+        {
+            control.Dispose();
+        }
+
+        foreach (var device in devices)
+        {
+            var id = device.Id;
+            var text = Copy.TrayUnpairDevice(device.Name);
+            var action = Copy.ConnectUnpair;
+            var row = new LinkLabel
+            {
+                AutoSize = true,
+                Text = text,
+                Font = Font,
+                ForeColor = Ink,
+                LinkColor = Brand,
+                ActiveLinkColor = Brand,
+                LinkBehavior = LinkBehavior.HoverUnderline,
+                LinkArea = new LinkArea(Math.Max(0, text.Length - action.Length), action.Length),
+                Margin = new Padding(0, 0, 0, 6),
+            };
+            row.LinkClicked += (_, _) => _host.Devices.Remove(id);
+            _deviceList.Controls.Add(row);
+        }
+
+        _deviceList.ResumeLayout();
     }
 
     private static TableLayoutPanel Column() =>
