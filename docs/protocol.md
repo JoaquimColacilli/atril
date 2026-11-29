@@ -74,7 +74,7 @@ data: {}
 - Al conectar, el host manda enseguida el snapshot vigente.
 - Después manda un `state` por cada cambio, agrupando cambios seguidos (como mucho uno cada 30 ms).
 - Si pasan 15 s sin cambios manda `event: ping` con `data: {}`. El cliente lo ignora; solo sirve para que la conexión no quede muda.
-- El cliente considera la conexión muerta si pasan 35 s sin recibir bytes, y reconecta con backoff (0,5 s, 1 s, 2 s, 4 s, tope 5 s, con jitter completo). `Last-Event-ID` es opcional: el host siempre responde con el estado vigente.
+- El cliente considera la conexión muerta si pasan 35 s sin recibir bytes, y reconecta con backoff (0,5 s, 1 s, 2 s, 4 s, tope 5 s; cada espera es al azar entre la mitad y el total del paso). `Last-Event-ID` es opcional: el host siempre responde con el estado vigente.
 - `revision` crece de a uno por cada snapshot publicado dentro de una sesión del host. Si el cliente recibe una `revision` menor que la última que vio con el mismo `host.id`, el host se reinició: reemplaza el estado sin más.
 - Eventos con un `event` desconocido se ignoran.
 
