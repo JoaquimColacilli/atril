@@ -30,9 +30,9 @@ El agente actualiza esta tabla a medida que avanza.
 | Hito | Contenido | Estado |
 |---|---|---|
 | 0 | Entorno, skills y revisión del diseño | hecho |
-| 1 | Esqueleto, contrato y CI | pendiente |
-| 2 | Host: núcleo, servidor y DemoServer | pendiente |
-| 3 | Adaptador de PowerPoint y `--self-test` | pendiente |
+| 1 | Esqueleto, contrato y CI | hecho |
+| 2 | Host: núcleo, servidor y DemoServer | hecho |
+| 3 | Adaptador de PowerPoint y `--self-test` | hecho (falta correrlo con PowerPoint real en la notebook) |
 | 4 | Android: emparejamiento y En vivo | pendiente |
 | 5 | Bandeja, diagnóstico e instalador | pendiente |
 | 6 | Buscar la notebook | pendiente |
