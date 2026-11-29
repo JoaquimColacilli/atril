@@ -23,8 +23,10 @@ internal sealed class TrayContext : ApplicationContext
     private readonly ToolStripMenuItem _devices;
     private readonly ToolStripMenuItem _autoStart;
     private readonly bool _lightTaskbar;
+    private readonly System.Threading.Timer _networkSettle;
     private ConnectWindow? _window;
     private NetworkProblem? _problem;
+    private NetworkProfile? _network;
     private HostStatus _status;
 
     public TrayContext(AtrilHost host, bool listening, bool openWindow)
@@ -81,6 +83,7 @@ internal sealed class TrayContext : ApplicationContext
             }
         };
         _problemTimer.Start();
+        _networkSettle = new System.Threading.Timer(_ => OnNetworkSettled(), null, Timeout.Infinite, Timeout.Infinite);
         NetworkChange.NetworkAddressChanged += OnNetworkChanged;
         CheckProblems();
         if (openWindow)
@@ -98,7 +101,7 @@ internal sealed class TrayContext : ApplicationContext
         _icon.Text = Text.Tooltip(_status, _host.Settings.Port);
         if (_window is { Visible: true })
         {
-            _window.Refresh(_status, snapshot);
+            _window.Refresh(_status, snapshot, _network);
         }
     }
 
@@ -107,6 +110,7 @@ internal sealed class TrayContext : ApplicationContext
         if (disposing)
         {
             NetworkChange.NetworkAddressChanged -= OnNetworkChanged;
+            _networkSettle.Dispose();
             _problemTimer.Dispose();
             _signal.Dispose();
             _subscription.Dispose();
@@ -137,7 +141,7 @@ internal sealed class TrayContext : ApplicationContext
     private void OpenWindow()
     {
         _window ??= new ConnectWindow(_host, Fix);
-        _window.Refresh(_status, _host.State.Current);
+        _window.Refresh(_status, _host.State.Current, _network);
         _window.Present(quiet: _status.State == TrayState.ShowRunning);
     }
 
@@ -152,30 +156,38 @@ internal sealed class TrayContext : ApplicationContext
         _ = Task.Run(() => Firewall.CreateRule(_host.Settings.Port)).ContinueWith(_ => _ui.Post(_ => CheckProblems(), null), TaskScheduler.Default);
     }
 
-    private void OnNetworkChanged(object? sender, EventArgs e) =>
-        _ = Task.Delay(NetworkSettleDelay).ContinueWith(
+    private void OnNetworkChanged(object? sender, EventArgs e) => _networkSettle.Change(NetworkSettleDelay, Timeout.InfiniteTimeSpan);
+
+    private void OnNetworkSettled()
+    {
+        if (_listening)
+        {
+            _host.Advertise();
+        }
+
+        _ui.Post(
             _ =>
             {
-                if (_listening)
+                if (_status.State != TrayState.ShowRunning)
                 {
-                    _host.Advertise();
+                    CheckProblems();
                 }
-
-                _ui.Post(_ => CheckProblems(), null);
             },
-            TaskScheduler.Default);
+            null);
+    }
 
     private void CheckProblems(Action<NetworkProblem?>? then = null) =>
         _ = Task.Run(() => HostProblems.Detect(_listening)).ContinueWith(
             task =>
             {
-                var problem = task.IsCompletedSuccessfully ? task.Result : _problem;
+                var check = task.IsCompletedSuccessfully ? task.Result : new HostCheck(_problem, _network);
                 _ui.Post(
                     _ =>
                     {
-                        _problem = problem;
+                        _problem = check.Problem;
+                        _network = check.Network;
                         UpdateStatus();
-                        then?.Invoke(problem);
+                        then?.Invoke(check.Problem);
                     },
                     null);
             },

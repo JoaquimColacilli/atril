@@ -164,7 +164,7 @@ internal sealed class ConnectWindow : Form
         }
     }
 
-    public void Refresh(HostStatus status, StateSnapshot snapshot)
+    public void Refresh(HostStatus status, StateSnapshot snapshot, NetworkProfile? network)
     {
         ArgumentNullException.ThrowIfNull(status);
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -185,8 +185,7 @@ internal sealed class ConnectWindow : Form
         }
         else
         {
-            var profile = NetworkCategory.For(addresses[0]);
-            _network.Text = Copy.ConnectNetwork(profile?.Name ?? "-", addresses[0].ToString());
+            _network.Text = Copy.ConnectNetwork(network?.Name ?? "-", addresses[0].ToString());
         }
 
         var presentation = snapshot.Presentation;

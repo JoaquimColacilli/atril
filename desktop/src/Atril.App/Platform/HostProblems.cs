@@ -3,26 +3,29 @@ using Atril.Core.Status;
 
 namespace Atril.App.Platform;
 
+internal sealed record HostCheck(NetworkProblem? Problem, NetworkProfile? Network);
+
 internal static class HostProblems
 {
-    public static NetworkProblem? Detect(bool listening)
+    public static HostCheck Detect(bool listening)
     {
         var addresses = LocalAddresses.PrivateIPv4();
         if (addresses.Count == 0)
         {
-            return NetworkProblem.NoNetwork;
+            return new HostCheck(NetworkProblem.NoNetwork, null);
         }
 
+        var network = NetworkCategory.For(addresses[0]);
         if (!listening)
         {
-            return NetworkProblem.PortInUse;
+            return new HostCheck(NetworkProblem.PortInUse, network);
         }
 
         if (!Firewall.RuleExists())
         {
-            return NetworkProblem.FirewallMissing;
+            return new HostCheck(NetworkProblem.FirewallMissing, network);
         }
 
-        return NetworkCategory.For(addresses[0])?.IsPublic == true ? NetworkProblem.PublicNetwork : null;
+        return new HostCheck(network?.IsPublic == true ? NetworkProblem.PublicNetwork : null, network);
     }
 }
