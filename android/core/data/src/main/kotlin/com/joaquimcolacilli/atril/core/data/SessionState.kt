@@ -30,6 +30,7 @@ sealed interface SessionState {
 
     data class Live(
         val host: PairedHost,
+        val endpoint: Endpoint,
         val snapshot: StateSnapshot,
         val lastEventMillis: Long,
         val clockOffsetMillis: Long,

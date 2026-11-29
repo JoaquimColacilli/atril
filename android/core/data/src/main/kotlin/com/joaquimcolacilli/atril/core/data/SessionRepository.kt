@@ -144,7 +144,11 @@ class SessionRepository(
                     }
 
                     StreamEvent.Ping -> {
-                        current?.let { out.send(SessionState.Live(host, it, monotonicMillis(), clock.offsetMillis)) }
+                        current?.let {
+                            out.send(
+                                SessionState.Live(host, endpoint, it, monotonicMillis(), clock.offsetMillis),
+                            )
+                        }
                     }
 
                     is StreamEvent.State -> {
@@ -155,7 +159,7 @@ class SessionRepository(
                             lastRevision = snapshot.revision
                             current = snapshot
                             lastSnapshot.set(snapshot)
-                            out.send(SessionState.Live(host, snapshot, monotonicMillis(), clock.offsetMillis))
+                            out.send(SessionState.Live(host, endpoint, snapshot, monotonicMillis(), clock.offsetMillis))
                         }
                     }
                 }
