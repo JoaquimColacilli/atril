@@ -123,7 +123,9 @@ flowchart TB
 - **Autoarranque:** `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` apuntando al ejecutable estable que deja Velopack (no a la carpeta versionada), con `--minimized`.
 - **Instancia única:** `Mutex` `Local\Atril.Host`. Una segunda instancia avisa a la primera por un `EventWaitHandle` con nombre y se cierra; la primera abre "Conectar un dispositivo".
 - **Diagnóstico:** `Atril.exe --diagnose` y el menú "Diagnóstico…" generan `logs\diagnose-<fecha>.txt` con: versión y build de Windows y si es de 32 o 64 bits, versión y bitness de PowerPoint, versión de .NET, adaptadores e IPs, categoría de red, estado de la regla de firewall, resultado de DNS-SD, puerto libre u ocupado, duración de exportar una diapositiva (si hay una presentación abierta) y un `GET /v1/health` contra cada IP propia.
+- **Autoprueba:** `Atril.exe --self-test` corre en su propio proceso (no toma el `Mutex` de instancia única ni levanta el servidor) y usa el mismo actor STA del adaptador contra una presentación temporal armada por COM. Pasos, códigos de salida e informe en `docs/testing.md`.
 - **Velopack:** `VelopackApp.Build()` es la primera línea de `Main`; hooks de primera ejecución y desinstalación (borra `AtrilData`); actualizador apagado mientras el repo sea privado (ADR-0007).
+- **Release del MVP:** `tools/release.ps1` (en la raíz) usa `desktop/tools/pack.ps1` y el build firmado de Android, y publica con `gh release create` (ADR-0007).
 
 ### Datos en disco
 
@@ -132,7 +134,7 @@ flowchart TB
 | `%LocalAppData%\AtrilData\settings.json` | `hostId`, nombre visible, puerto, ancho de exportación, autoarranque |
 | `%LocalAppData%\AtrilData\devices.json` | Dispositivos vinculados (id, nombre, hash del token, alta, último uso) |
 | `%LocalAppData%\AtrilData\cache\slides\` | PNG por presentación; se conservan las últimas 10 presentaciones o 1 GB |
-| `%LocalAppData%\AtrilData\logs\` | Log rotativo diario (7 días) e informes de diagnóstico |
+| `%LocalAppData%\AtrilData\logs\` | Log rotativo diario (7 días) e informes de diagnóstico y de autoprueba |
 
 Fuera de la carpeta que administra Velopack, para que una actualización no borre datos. Escrituras de JSON atómicas (temporal + `File.Move` con reemplazo).
 
