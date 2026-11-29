@@ -8,6 +8,7 @@
   "properties": {
     "type": {
       "enum": [
+        "urn:atril:problem:bad-request",
         "urn:atril:problem:invalid-code",
         "urn:atril:problem:too-many-attempts",
         "urn:atril:problem:unauthorized",

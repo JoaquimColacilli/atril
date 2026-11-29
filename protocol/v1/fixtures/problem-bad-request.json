@@ -1,0 +1,6 @@
+{
+  "type": "urn:atril:problem:bad-request",
+  "title": "El pedido no es válido",
+  "status": 400,
+  "detail": "El cuerpo del pedido no cumple el protocolo."
+}

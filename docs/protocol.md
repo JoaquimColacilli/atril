@@ -44,13 +44,13 @@ atril://pair?v=1&id=h_3c9e1f0a7b2d4e68&name=Notebook%20Iglesia&code=482913&port=
 |---|---|---|
 | `GET /v1/health` | no | `200 {"status":"ok","hostTime":"…"}` (la app lo usa para medir la diferencia de reloj en el modo diagnóstico) |
 | `GET /v1/hello` | no | `200 HelloResponse` |
-| `POST /v1/pair` | no | `200 PairResponse` · `401 invalid-code` · `429 too-many-attempts` (con `Retry-After`) |
+| `POST /v1/pair` | no | `200 PairResponse` · `400 bad-request` · `401 invalid-code` · `429 too-many-attempts` (con `Retry-After`) |
 | `GET /v1/state` | sí | `200 StateSnapshot` |
 | `GET /v1/events` | sí | `200 text/event-stream` |
 | `GET /v1/presentations/{presentationId}/slides/{index}.png` | sí | `200 image/png` con `ETag` · `304` · `404 not-found` si todavía no se generó |
 | `DELETE /v1/devices/self` | sí | `204` (el dispositivo se desvincula a sí mismo) |
 
-Cualquier pedido desde una IP no privada recibe `403 forbidden-network`. Un cliente con un `protocol` mayor que el del host recibe `426 incompatible-protocol` en `/v1/pair` y `/v1/events` si manda `X-Atril-Protocol`.
+Un cuerpo que no cumple el schema recibe `400 bad-request`. Cualquier pedido desde una IP no privada recibe `403 forbidden-network`. Un cliente con un `protocol` mayor que el del host recibe `426 incompatible-protocol` en `/v1/pair` y `/v1/events` si manda `X-Atril-Protocol`.
 
 ### Reglas de emparejamiento
 

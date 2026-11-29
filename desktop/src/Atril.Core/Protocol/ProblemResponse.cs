@@ -12,6 +12,7 @@ public sealed record ProblemResponse(
 
 public static class ProblemTypes
 {
+    public const string BadRequest = "urn:atril:problem:bad-request";
     public const string InvalidCode = "urn:atril:problem:invalid-code";
     public const string TooManyAttempts = "urn:atril:problem:too-many-attempts";
     public const string Unauthorized = "urn:atril:problem:unauthorized";
