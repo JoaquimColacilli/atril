@@ -1,6 +1,6 @@
 # ADR-0003: Leer el estado de PowerPoint por COM en vez de capturar la pantalla
 
-**Estado:** Aceptada
+**Estado:** Aceptada; la parte de animaciones la reemplaza ADR-0011 (vista en vivo)
 **Fecha:** 2026-11-29
 **Decide:** Joaco
 
