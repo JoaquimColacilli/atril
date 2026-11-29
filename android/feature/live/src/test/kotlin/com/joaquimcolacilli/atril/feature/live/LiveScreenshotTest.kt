@@ -20,6 +20,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.TimeZone
@@ -51,6 +52,13 @@ class LiveScreenshotTest {
     @Test
     @Config(qualifiers = PHONE)
     fun controlsPhone() = capture(live("state-running.json"), controls = true)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun controlsPhoneLargeFont() {
+        RuntimeEnvironment.setFontScale(LARGE_FONT_SCALE)
+        capture(live("state-running.json"), controls = true)
+    }
 
     @Test
     @Config(qualifiers = PHONE)
@@ -150,6 +158,7 @@ class LiveScreenshotTest {
         const val PHONE = "es-rAR-w411dp-h891dp-port-hdpi"
         const val TABLET = "es-rAR-w1280dp-h800dp-land-mdpi"
         const val PHONE_LANDSCAPE = "es-rAR-w891dp-h411dp-land-hdpi"
+        const val LARGE_FONT_SCALE = 2f
         const val NOW_MONOTONIC = 100_000L
         const val RECONNECTING_FOR_MILLIS = 5_000L
         const val WALL_NOW = 1_795_977_735_000L
