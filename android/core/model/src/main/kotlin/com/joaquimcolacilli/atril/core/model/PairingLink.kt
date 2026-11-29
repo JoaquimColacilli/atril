@@ -73,6 +73,7 @@ data class HostAddress(
             return parts.size == 4 &&
                 parts.all { part ->
                     part.isNotEmpty() && part.length <= 3 && part.all(Char::isDigit) &&
+                        (part.length == 1 || part[0] != '0') &&
                         part.toInt() in 0..255
                 }
         }

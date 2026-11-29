@@ -54,6 +54,9 @@ class PairingLinkTest {
         assertNull(HostAddress.parse("notebook.local"))
         assertNull(HostAddress.parse("192.168.0.23:0"))
         assertNull(HostAddress.parse("192.168.0.23:70000"))
+        assertNull(HostAddress.parse("010.010.010.010"))
+        assertNull(HostAddress.parse("192.168.000.23"))
+        assertEquals(HostAddress("10.0.0.1", 47900), HostAddress.parse("10.0.0.1"))
     }
 
     @Test
