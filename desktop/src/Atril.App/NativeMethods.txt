@@ -5,3 +5,13 @@ DnsServiceDeRegister
 DnsServiceFreeInstance
 DNS_QUERY_OPTIONS
 DNS_REQUEST_PENDING
+GetDC
+ReleaseDC
+CreateCompatibleDC
+CreateDIBSection
+SelectObject
+BitBlt
+DeleteObject
+DeleteDC
+SetThreadDpiAwarenessContext
+BITMAPINFO
