@@ -158,6 +158,13 @@ Cada hito termina con su DoD cumplido, commits pusheados y la fila de la tabla a
 - Baseline profile.
 - TLS (ADR-0008, opción B).
 - Volver a encontrar el host por DNS-SD si cambia su IP (en Android 17, con `FLAG_USER_APPROVED_ONLY` y `checkPermissionForService`).
+- De las revisiones de cierre (`/review` y `/cso`), lo que no se arregló en el MVP:
+  - la regla del firewall verificada por programa y puerto, y aviso si la red es de dominio;
+  - imágenes exportadas seguidas en memoria en lugar de `File.Exists` en cada pasada;
+  - DemoServer solo en loopback salvo con `--lan`;
+  - `AllowedHosts` con las IP propias y tope de streams por dispositivo e IP;
+  - lockfiles de NuGet, verificación de dependencias de Gradle, hashes en `pip` y firma de código del instalador;
+  - la contraseña de la keystore fuera del portapapeles (por ejemplo, un diálogo que solo ve Joaco).
 - De la revisión de ingeniería (severidad media y baja):
   - fixtures de `busy`, `paused`, `white` y "PowerPoint sin presentación", y el `UiState` de `busy` en `docs/ux.md`;
   - reloj del host sin el primer `state` de cada conexión, o medido con `/v1/health`;
