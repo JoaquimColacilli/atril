@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_notes_size">Tamaño de las notas</string>
+    <string name="settings_notes_preview">Así se van a ver las notas.</string>
+    <string name="settings_show_next">Mostrar la siguiente diapositiva</string>
+    <string name="settings_show_notes">Mostrar las notas</string>
+    <string name="settings_paired_with">Vinculada con %1$s</string>
+    <string name="settings_version">Atril %1$s</string>
+    <string name="settings_font">Tipografía Atkinson Hyperlegible Next (SIL Open Font License 1.1)</string>
+    <string name="control_smaller">Letra −</string>
+    <string name="control_larger">Letra +</string>
+    <string name="action_unpair">Desvincular</string>
+    <string name="action_back">Volver</string>
+</resources>
