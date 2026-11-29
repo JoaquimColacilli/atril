@@ -103,7 +103,7 @@ try {
     $notesText = @"
 Atril ${Version}: la diapositiva actual, la siguiente y las notas de PowerPoint en una tablet Android.
 
-**Notebook (Windows 10 u 11):** instalá ``Atril-$Version-win-x64-Setup.exe`` (o ``win-x86`` si Windows es de 32 bits). Si aparece "Windows protegió tu PC", tocá "Más información" y "Ejecutar de todas formas". Aceptá el permiso del firewall y, si la red figura como Pública, cambiala a Privada.
+**Notebook (Windows 10 u 11):** instalá ``Atril-$Version-win-x64-Setup.exe`` (o ``win-x86`` si Windows es de 32 bits). Si aparece "Windows protegió tu PC", tocá "Más información" y "Ejecutar de todas formas". Aceptá el aviso de Atril y el permiso de Windows para el firewall.
 
 **Tablet o celular (Android 7 o superior):** instalá ``atril-$Version.apk`` y permití instalar apps de esa fuente. Conectala con "Escanear el código QR", "Buscar la notebook" o "Ingresar la dirección".
 

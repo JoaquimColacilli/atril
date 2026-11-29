@@ -216,7 +216,7 @@ El tamaño efectivo de las notas (ajuste propio × escala de fuente del sistema)
 | Atril con punto verde | Show en curso | "Atril · Diapositiva 6 de 23 · {n} dispositivos" |
 | Atril con punto ámbar | Preparando diapositivas | "Atril · Preparando 12 de 24" |
 
-- Motivos de "!": "la red está como Pública", "falta el permiso del firewall", "otro programa usa el puerto 47900", "la notebook no tiene red". La red Pública se revisa en cada cambio de red, sin ventanas modales.
+- Motivos de "!": "falta el permiso del firewall", "otro programa usa el puerto 47900", "la notebook no tiene red". La categoría de la red (Pública o Privada) no es un problema: la regla del firewall vale en todos los perfiles para la subred local, y la categoría queda como dato en `--diagnose`.
 - PowerPoint abierto que Atril no ve (ROT o administrador): "Atril · PowerPoint está abierto pero Atril no lo ve: hacé clic en otra ventana y volvé (antes de empezar la presentación)".
 - Show que empezó con imágenes sin generar: "Atril · Faltan {n} imágenes: se generan cuando termine la presentación".
 - DNS-SD no disponible: la ventana dice "La búsqueda automática no está disponible en esta notebook: usá el código QR".
@@ -252,7 +252,7 @@ El tamaño efectivo de las notas (ajuste propio × escala de fuente del sistema)
 └──────────────────────────────────────┘
 ```
 
-- Si la tablet no puede conectarse, el motivo reemplaza al QR, con su botón ("Cambiar a Privada", "Pedir permiso de nuevo").
+- Si la tablet no puede conectarse, el motivo reemplaza al QR, con su botón cuando hay algo para hacer ("Pedir permiso de nuevo").
 - Mientras faltan imágenes, en `warning`: "Faltan {n} imágenes: esperá antes de empezar la presentación".
 - Tema claro consistente en Windows 10 y 11 (Segoe UI Variable si existe, si no Segoe UI). No depende del modo oscuro de WinForms, que solo funciona en Windows 11.
 
@@ -271,9 +271,8 @@ El tamaño efectivo de las notas (ajuste propio × escala de fuente del sistema)
 
 ### Primer arranque
 
-1. Aviso propio antes del de Windows: "Para que la tablet vea las diapositivas, Windows te va a pedir permiso. Hacé clic en Sí." → crea la regla de firewall (TCP 47900, perfil privado) con un pedido de elevación. El servidor recién escucha en la red después de este paso.
-2. Si la red actual está marcada como pública: "Esta red está como Pública y Windows bloquea la conexión. Cambiala a Privada." con botón que abre la configuración de red.
-3. Abre "Conectar un dispositivo".
+1. Aviso propio antes del de Windows: "Para que la tablet vea las diapositivas, Windows te va a pedir permiso. Hacé clic en Sí." → crea la regla de firewall (TCP 47900, todos los perfiles, solo la subred local) con un pedido de elevación. El servidor recién escucha en la red después de este paso.
+2. Abre "Conectar un dispositivo".
 
 ## Marca
 

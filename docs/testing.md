@@ -165,7 +165,7 @@ El agente maneja el celular por `adb` (instalar, abrir, `input tap` sobre coorde
 ### C — Iglesia: notebook + proyector + tablet del pastor
 
 1. Instalar el Setup.exe (x86 si Windows es de 32 bits: Configuración → Sistema → Acerca de). Si aparece SmartScreen: "Más información" → "Ejecutar de todas formas".
-2. Aceptar el aviso del firewall. Si la red figura como Pública, cambiarla a Privada.
+2. Aceptar el aviso de Atril y el pedido de permiso de Windows para el firewall.
 3. Menú de la bandeja → "Diagnóstico…" y guardar el informe para el agente.
 4. Autoprueba: salir de Atril desde la bandeja, abrir PowerPoint sin presentaciones, Win + R → `%LocalAppData%\Atril\current\Atril.exe --self-test`, seguir lo que pide (al final, cerrar PowerPoint con la X) y guardar `%LocalAppData%\AtrilData\logs\selftest-<fecha>.txt` para el agente. Volver a abrir Atril desde el menú Inicio.
 5. Abrir la presentación del domingo y esperar "24 de 24 listas".
