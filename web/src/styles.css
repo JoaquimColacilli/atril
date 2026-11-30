@@ -289,6 +289,11 @@ h1 {
   overflow: hidden;
 }
 
+.slides.scrolls {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
 .pane {
   position: absolute;
   top: 0;
@@ -697,6 +702,10 @@ h1 {
 
 .zoom-button:disabled {
   opacity: 0.35;
+}
+
+.joystick.idle {
+  visibility: hidden;
 }
 
 .joystick {

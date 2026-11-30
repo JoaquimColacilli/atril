@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { fetchHostVersion, probe } from '../api';
 import { HostClock } from '../clock';
-import { type Box, computeLayout, HEADER } from '../layout';
+import { type Box, fitLayout, HEADER } from '../layout';
 import { type Connection, formatElapsed, LiveReducer, reconnectNotice, type ReconnectNotice, type SlidesView, type View } from '../live';
 import { markReloadedFor, reloadedFor, saveViewLayout, viewLayout } from '../storage';
 import { LiveStream } from '../stream';
@@ -134,7 +134,7 @@ export function Live({ onUnpaired, onUnpair }: { onUnpaired: (host: string) => v
 function TopBar(props: { hidden: boolean; host: string; connection: Connection; notice: ReturnType<typeof reconnectNotice>; startedAt: string | null; offset: number; now: number; onHost: () => void }) {
   if (props.notice) {
     return (
-      <header class="bar banner" role="status" aria-hidden={props.hidden ? true : undefined}>
+      <header class="bar banner" role="status" aria-hidden={props.hidden ? true : undefined} inert={props.hidden ? true : undefined}>
         <span class="dot warning" />
         <span>{props.notice === 'stillTrying' ? text.stillReconnecting : text.reconnecting}</span>
       </header>
@@ -143,7 +143,7 @@ function TopBar(props: { hidden: boolean; host: string; connection: Connection; 
   const tone = props.connection === 'live' ? 'live' : props.connection === 'unpaired' ? 'danger' : 'warning';
   const started = props.startedAt ? Date.parse(props.startedAt) : NaN;
   return (
-    <header class="bar" aria-hidden={props.hidden ? true : undefined}>
+    <header class="bar" aria-hidden={props.hidden ? true : undefined} inert={props.hidden ? true : undefined}>
       <button class="host" onClick={props.onHost} aria-label={text.hostLabel(props.host)}>
         <span class="host-inner">
           <span class={`dot ${tone}`} />
@@ -207,32 +207,47 @@ function Slides({ view, connection, layout, notice, zoom, onZoom, onChoose, onEx
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  useLayoutEffect(() => {
+  const measureParts = () => {
     if (counter.current !== null) {
       const height = Math.ceil(counter.current.getBoundingClientRect().height);
-      if (height > 0 && height !== counterHeight) {
-        setCounterHeight(height);
+      if (height > 0) {
+        setCounterHeight((value) => (value === height ? value : height));
       }
     }
     const heads = area.current === null ? [] : Array.from(area.current.querySelectorAll<HTMLElement>('.pane-head'));
     if (heads.length === 2) {
       const [screen, full] = heads.map(headerHeight);
-      if (screen > 0 && full > 0 && (screen !== headers.screen || full !== headers.full)) {
-        setHeaders({ screen, full });
+      if (screen > 0 && full > 0) {
+        setHeaders((value) => (value.screen === screen && value.full === full ? value : { screen, full }));
       }
     }
-  });
+  };
+  useLayoutEffect(measureParts);
+  const ready = size !== null;
+  useLayoutEffect(() => {
+    const element = area.current;
+    if (!ready || element === null) {
+      return undefined;
+    }
+    const observer = new ResizeObserver(measureParts);
+    if (counter.current !== null) {
+      observer.observe(counter.current);
+    }
+    element.querySelectorAll('.pane-head').forEach((head) => observer.observe(head));
+    return () => observer.disconnect();
+  }, [ready]);
 
   const dim = view.ended !== null || connection === 'reconnecting';
   const shares = weights(layout);
   const info: Panel = shares.screen > shares.full ? 'full' : 'screen';
-  const geometry = size === null ? null : computeLayout({ ...size, ratio: view.aspectRatio, weights: shares, info, counter: counterHeight, headers });
+  const geometry = size === null ? null : fitLayout({ ...size, ratio: view.aspectRatio, weights: shares, info, counter: counterHeight, headers });
+  const scrolls = geometry !== null && size !== null && geometry.height > size.height;
   const expanded = layout.mode === 'expanded' ? layout.panel : null;
   const covered = expanded !== null ? true : undefined;
   const zoomOf = (panel: Panel) => (layout.panel === panel ? zoom : NO_ZOOM);
   const bar = (panel: Panel) => (expanded === panel ? <ExpandedBar view={view} connection={connection} notice={notice} zoom={zoom} onZoom={onZoom} onChoose={(mode) => onChoose(panel, mode)} onExit={onExit} /> : null);
   return (
-    <section class="slides" ref={area}>
+    <section class={scrolls ? 'slides scrolls' : 'slides'} ref={area}>
       {geometry === null ? null : (
         <>
           <Pane label={text.onScreen} name={text.onScreenName} ratio={view.aspectRatio} box={geometry.panes.screen} frame={geometry.frames.screen} expanded={expanded === 'screen'} hidden={expanded === 'full'} compact={geometry.panes.screen.width < COMPACT_BELOW} marked={marked(layout, 'screen')} onChoose={(mode) => onChoose('screen', mode)} bar={bar('screen')}>
@@ -241,7 +256,7 @@ function Slides({ view, connection, layout, notice, zoom, onZoom, onChoose, onEx
           <Pane label={text.full} name={text.fullName} ratio={view.aspectRatio} box={geometry.panes.full} frame={geometry.frames.full} expanded={expanded === 'full'} hidden={expanded === 'screen'} compact={geometry.panes.full.width < COMPACT_BELOW} marked={marked(layout, 'full')} onChoose={(mode) => onChoose('full', mode)} bar={bar('full')}>
             <Zoomed zoom={zoomOf('full')}>{view.image ? <SwapImage src={view.image} dim={dim} fallback={<Pending index={view.index} />} /> : <Pending index={view.index} />}</Zoomed>
           </Pane>
-          <div class={`info${geometry.beside ? ' beside' : ''}`} style={place(geometry.info)} aria-hidden={covered}>
+          <div class={`info${geometry.beside ? ' beside' : ''}`} style={place(geometry.info)} aria-hidden={covered} inert={covered}>
             <div ref={counter}>
               <Counter view={view} connection={connection} />
             </div>
@@ -292,7 +307,7 @@ function Pane({ label, name, ratio, box, frame, expanded, hidden, compact, marke
   const frameStyle = expanded ? (fit === null ? undefined : dimensions(fit)) : dimensions(frame);
   const paneStyle = expanded ? undefined : { left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px` };
   return (
-    <div class={`pane${expanded ? ' expanded' : ''}`} style={paneStyle} aria-hidden={hidden ? true : undefined}>
+    <div class={`pane${expanded ? ' expanded' : ''}`} style={paneStyle} aria-hidden={hidden ? true : undefined} inert={hidden ? true : undefined}>
       <PaneHeader label={label} name={name} marked={marked} compact={compact} onChoose={onChoose} />
       <div class="frame-area" ref={area}>
         <div class="frame" style={frameStyle}>
@@ -399,10 +414,18 @@ function Notes({ view, box, hidden }: { view: SlidesView; box: Box; hidden: bool
     }
     measure();
   }, [view.index, view.notes]);
-  useEffect(measure, [box.height]);
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (element === null) {
+      return undefined;
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const empty = view.notes.trim().length === 0;
   return (
-    <div class="notes" style={place(box)} aria-hidden={hidden ? true : undefined}>
+    <div class="notes" style={place(box)} aria-hidden={hidden ? true : undefined} inert={hidden ? true : undefined}>
       <div class="label notes-label">{text.notes}</div>
       <div class={`notes-text${empty ? ' secondary' : ''}`} ref={scroller} onScroll={measure}>
         {empty ? text.noNotes : view.notes}

@@ -1,4 +1,4 @@
-import type { ComponentChildren } from 'preact';
+import type { ComponentChildren, RefObject } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import type { ControlsShape } from '../layout';
 import { text } from '../strings';
@@ -108,32 +108,72 @@ function PanButton({ direction, zoom, onZoom }: { direction: Direction; zoom: Zo
   );
 }
 
+function focusOn(button: RefObject<HTMLButtonElement>): void {
+  if (button.current !== null) {
+    button.current.focus();
+  }
+}
+
 export function ZoomControls({ zoom, shape, onZoom }: { zoom: Zoom; shape: ControlsShape | 'inline'; onZoom: (action: ZoomAction) => void }) {
   const zoomed = zoom.step > 0;
+  const last = ZOOM_LEVELS.length - 1;
+  const zoomIn = useRef<HTMLButtonElement>(null);
+  const zoomOut = useRef<HTMLButtonElement>(null);
   return (
     <div class={`zoom zoom-${shape}`} role="group" aria-label={text.zoomGroup}>
       <div class="zoom-steps">
-        <button type="button" class="zoom-button" aria-label={text.zoomOut} disabled={!zoomed} onClick={() => onZoom('out')}>
+        <button
+          type="button"
+          class="zoom-button"
+          ref={zoomOut}
+          aria-label={text.zoomOut}
+          disabled={!zoomed}
+          onClick={() => {
+            if (zoom.step === 1) {
+              focusOn(zoomIn);
+            }
+            onZoom('out');
+          }}
+        >
           <Magnifier plus={false} />
         </button>
         <span class="zoom-level" aria-live="polite">
           {text.zoomLevel(zoomScale(zoom))}
         </span>
-        <button type="button" class="zoom-button" aria-label={text.zoomIn} disabled={zoom.step === ZOOM_LEVELS.length - 1} onClick={() => onZoom('in')}>
+        <button
+          type="button"
+          class="zoom-button"
+          ref={zoomIn}
+          aria-label={text.zoomIn}
+          disabled={zoom.step === last}
+          onClick={() => {
+            if (zoom.step === last - 1) {
+              focusOn(zoomOut);
+            }
+            onZoom('in');
+          }}
+        >
           <Magnifier plus />
         </button>
       </div>
-      {zoomed ? (
-        <div class="joystick">
-          <PanButton direction="left" zoom={zoom} onZoom={onZoom} />
-          <PanButton direction="up" zoom={zoom} onZoom={onZoom} />
-          <button type="button" class="zoom-button pan-reset" aria-label={text.zoomReset} onClick={() => onZoom('reset')}>
-            <ResetIcon />
-          </button>
-          <PanButton direction="down" zoom={zoom} onZoom={onZoom} />
-          <PanButton direction="right" zoom={zoom} onZoom={onZoom} />
-        </div>
-      ) : null}
+      <div class={zoomed ? 'joystick' : 'joystick idle'}>
+        <PanButton direction="left" zoom={zoom} onZoom={onZoom} />
+        <PanButton direction="up" zoom={zoom} onZoom={onZoom} />
+        <button
+          type="button"
+          class="zoom-button pan-reset"
+          aria-label={text.zoomReset}
+          disabled={!zoomed}
+          onClick={() => {
+            focusOn(zoomIn);
+            onZoom('reset');
+          }}
+        >
+          <ResetIcon />
+        </button>
+        <PanButton direction="down" zoom={zoom} onZoom={onZoom} />
+        <PanButton direction="right" zoom={zoom} onZoom={onZoom} />
+      </div>
     </div>
   );
 }

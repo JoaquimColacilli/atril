@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeLayout, CONTROLS, CONTROLS_GAP, HEADER, type Layout, type LayoutInput, NEXT_LABEL, NEXT_MIN, NOTES_LABEL, NOTES_MIN, PANE_GAP, SECTION_GAP } from '../src/layout';
+import { computeLayout, CONTROLS, CONTROLS_GAP, fitLayout, HEADER, type Layout, type LayoutInput, MIN_FRAME, NEXT_LABEL, NEXT_MIN, NOTES_LABEL, NOTES_MIN, PANE_GAP, SECTION_GAP } from '../src/layout';
 import type { Panel } from '../src/view';
 
 const COUNTER = 70;
@@ -102,6 +102,33 @@ describe('layout', () => {
     expect(layout.frames.full.y).toBe(HEADER);
     expect(layout.info.y).toBe(84 + layout.frames.screen.height + SECTION_GAP);
     expect(infoBottom(layout)).toBeLessThanOrEqual(request.height + 0.5);
+  });
+
+  it.each(cases)('keeps $viewport at $ratio in $mode.name as it is, without scroll', ({ viewport, ratio, mode }) => {
+    const request = input(viewport, ratio, mode);
+    const fitted = fitLayout(request);
+
+    expect(fitted.height).toBe(request.height);
+    expect(fitted.frames).toEqual(computeLayout(request).frames);
+  });
+
+  it.each([
+    [844, 390],
+    [700, 500],
+    [1024, 400],
+  ])('grows and scrolls inside a short %ix%i window instead of hiding the slides', (width, height) => {
+    for (const mode of MODES) {
+      const request = input([width, height], 16 / 9, mode);
+      const fitted = fitLayout(request);
+
+      expect(fitted.height).toBeGreaterThan(request.height);
+      for (const panel of ['screen', 'full'] as const) {
+        const target = Math.min(MIN_FRAME, Math.floor(fitted.panes[panel].width / (16 / 9)));
+        expect(fitted.frames[panel].height).toBeGreaterThanOrEqual(target - 1);
+      }
+      expect(infoBottom(fitted)).toBeLessThanOrEqual(fitted.height + 0.5);
+      expect(fitted.notes.height).toBeGreaterThanOrEqual(NOTES_LABEL + NOTES_MIN - 0.5);
+    }
   });
 
   it('puts SIGUE and the zoom controls side by side only when they fit', () => {

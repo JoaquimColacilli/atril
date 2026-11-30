@@ -28,6 +28,11 @@ export interface Layout {
   next: Size;
   beside: boolean;
   controls: ControlsShape;
+  reserved: Record<Panel, number>;
+}
+
+export interface FittedLayout extends Layout {
+  height: number;
 }
 
 export const PANE_GAP = 12;
@@ -37,6 +42,7 @@ export const NEXT_LABEL = 24;
 export const NEXT_MIN = 120;
 export const NOTES_LABEL = 28;
 export const NOTES_MIN = 122;
+export const MIN_FRAME = 80;
 export const CONTROLS_GAP = 8;
 export const ZOOM_BUTTON = 44;
 export const ZOOM_ROW: Size = { width: 148, height: ZOOM_BUTTON };
@@ -112,5 +118,16 @@ export function computeLayout(input: LayoutInput): Layout {
     next: { width: thumbWidth, height: Math.floor(thumbWidth / ratio) },
     beside,
     controls,
+    reserved,
   };
+}
+
+export function fitLayout(input: LayoutInput): FittedLayout {
+  const layout = computeLayout(input);
+  const needed = Math.max(...(['screen', 'full'] as const).map((panel) => layout.reserved[panel] + Math.min(MIN_FRAME, layout.panes[panel].width / input.ratio)));
+  if (needed <= input.height) {
+    return { ...layout, height: input.height };
+  }
+  const height = Math.ceil(needed) + 1;
+  return { ...computeLayout({ ...input, height }), height };
 }

@@ -40,7 +40,11 @@ function overlaps(a: Rect, b: Rect): boolean {
 }
 
 function inside(rect: Rect, width: number, height: number): boolean {
-  return rect.x >= -0.5 && rect.y >= -0.5 && rect.x + rect.width <= width + 0.5 && rect.y + rect.height <= height + 0.5;
+  return within(rect, { x: 0, y: 0, width, height });
+}
+
+function within(rect: Rect, box: Rect): boolean {
+  return rect.x >= box.x - 0.5 && rect.y >= box.y - 0.5 && rect.x + rect.width <= box.x + box.width + 0.5 && rect.y + rect.height <= box.y + box.height + 0.5;
 }
 
 async function settle(page: Page): Promise<void> {
@@ -91,16 +95,22 @@ async function check(page: Page, mode: (typeof MODES)[number], label: string): P
     }
     return;
   }
+  const [area] = await rects(page, '.slides');
+  const [info] = await rects(page, '.info');
   const blocks = await rects(page, '.info, .notes');
   for (const frame of await rects(page, '.pane .frame')) {
+    expect(within(frame, area), `${label}: las diapositivas entran enteras`).toBe(true);
     for (const block of blocks) {
       expect(overlaps(frame, block), `${label}: ninguna diapositiva pisa el contador, SIGUE o NOTAS`).toBe(false);
     }
   }
+  for (const control of zoom) {
+    expect(within(control, info), `${label}: el zoom queda en su columna`).toBe(true);
+  }
   const required = await rects(page, '.counter, .next, .next-frame, .notes');
   expect(required.length, `${label}: están el contador, SIGUE y NOTAS`).toBe(4);
   for (const rect of required) {
-    expect(inside(rect, viewport.width, viewport.height), `${label}: el contador, SIGUE y NOTAS entran enteros`).toBe(true);
+    expect(within(rect, area), `${label}: el contador, SIGUE y NOTAS entran enteros`).toBe(true);
   }
   const next = await rects(page, '.next-frame');
   expect(next[0].height, `${label}: SIGUE tiene por lo menos 120 de alto`).toBeGreaterThanOrEqual(119.5);
@@ -151,3 +161,20 @@ for (const deck of DECKS) {
     });
   }
 }
+
+test('scrolls inside instead of hiding the slides in a short window', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await reportHostVersion(page, BUILD_VERSION);
+  await pairInSafari(page, PORT);
+  await expect(page.locator('.slides.scrolls')).toHaveCount(1);
+
+  for (const frame of await rects(page, '.pane .frame')) {
+    expect(frame.height, 'las diapositivas no desaparecen').toBeGreaterThanOrEqual(79.5);
+  }
+  const documentHeight = await page.evaluate(() => (document.scrollingElement ?? document.documentElement).scrollHeight);
+  expect(documentHeight, 'la página no scrollea').toBeLessThanOrEqual(390);
+  const inner = await page.locator('.slides').evaluate((element) => element.scrollHeight - element.clientHeight);
+  expect(inner, 'scrollea la vista').toBeGreaterThan(0);
+  await shoot(page, '16x9-844x390-ventana-baja');
+});
