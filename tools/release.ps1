@@ -115,7 +115,7 @@ Atril ${Version}: la diapositiva actual, la siguiente y las notas de PowerPoint 
 
 **Notebook (Windows 10 u 11):** instalá ``Atril-$Version-win-x64-Setup.exe`` (o ``win-x86`` si Windows es de 32 bits); si ya tenés Atril, se instala encima. Si aparece "Windows protegió tu PC", tocá "Más información" y "Ejecutar de todas formas". Aceptá el aviso de Atril y el permiso de Windows para el firewall.
 
-**iPad (iPadOS 12 o superior):** en la notebook, "Conectar" y "iPad o navegador". Escaneá el código con la Cámara del iPad, abrilo en Safari y seguí los pasos: "Compartir", "Agregar a inicio" y el código de 6 dígitos.
+**iPad (iOS 12 o superior):** en la notebook, "Conectar" y "iPad o navegador". Escaneá el código con la Cámara del iPad, abrilo en Safari y seguí los pasos: "Compartir", "Agregar a inicio" y el código de 6 dígitos.
 
 **Tablet o celular Android (Android 7 o superior):** instalá ``atril-$Version.apk`` encima de la versión anterior y permití instalar apps de esa fuente. En la notebook, "Conectar" y "App de Android".
 
