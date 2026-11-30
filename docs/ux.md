@@ -12,7 +12,7 @@
 2. **Cero interacción durante el culto.** Nada cambia por un toque o un roce. Los controles aparecen solo con una pulsación larga y se ocultan solos.
 3. **Nunca en blanco.** Si se corta la conexión o termina la presentación, quedan la última diapositiva y sus notas con un aviso claro. Nunca un spinner a pantalla completa.
 4. **Calmo y oscuro.** Fondo casi negro para no encandilar ni llamar la atención desde los bancos. Movimiento mínimo.
-5. **Legible para baja visión.** Atkinson Hyperlegible Next en toda la app, contraste AAA en notas y números, tamaño de notas ajustable.
+5. **Legible para baja visión.** Atkinson Hyperlegible Next en toda la app, contraste AAA en notas y números, zoom de la diapositiva y tamaño de notas ajustable en los Ajustes de Android.
 6. **La proyección manda.** Mientras hay una presentación en curso, Atril nunca le quita el foco a PowerPoint: el clicker es un teclado y sus teclas van a la ventana activa.
 
 ## Mapa de pantallas (Android)
@@ -66,32 +66,38 @@ La app decide por el `type` del problema, nunca por su `title` o `detail`.
 
 ## En vivo
 
-### Tablet horizontal
+### Tablet y iPad
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
 │ ● Notebook Iglesia                      18:42                    ⏱ 32:15 │
 ├──────────────────────────────────────────────────────────────────────────┤
-│ EN PANTALLA                          COMPLETA                            │
-│ ┌──────────────────────────────────┐ ┌──────────────────────────────────┐│
-│ │ lo que se proyecta ahora,        │ │ la diapositiva con todas sus     ││
-│ │ solo con lo que ya apareció      │ │ animaciones (Slide.Export)       ││
-│ └──────────────────────────────────┘ └──────────────────────────────────┘│
-│ Diapositiva 6 de 23                                       Faltan 2 clics │
-│ SIGUE                 NOTAS                                              │
-│ ┌─────────────────┐   Leer Juan 3:16 despacio.                           │
-│ │ siguiente (16:9)│   Pausa antes de la pregunta…                        │
-│ └─────────────────┘                                                      │
+│ EN PANTALLA [50/50|70/30|⤢]   COMPLETA               [50/50|▓70/30▓|⤢]  │
+│ ┌──────────────────┐          ┌───────────────────────────────────────┐  │
+│ │ lo que se        │          │                                       │  │
+│ │ proyecta         │          │ la diapositiva completa, grande       │  │
+│ └──────────────────┘          │                                       │  │
+│ Diapositiva 6 de 23           └───────────────────────────────────────┘  │
+│ Faltan 2 clics                NOTAS                                      │
+│ SIGUE                         Leer Juan 3:16 despacio.                   │
+│ ┌────────────┐                Pausa antes de la pregunta…                │
+│ │ siguiente  │ [−] 1× [+]     Siguen más notas ↓                         │
+│ └────────────┘                                                           │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-- Arriba, dos marcos, siempre los dos aunque muestren lo mismo. Por defecto van 50/50; cada uno tiene su selector de modo (ver "Modos de vista"). En 50/50 ocupan como mucho el 55 % del alto (45 % con menos de 480 dp de alto) y se achican juntos si no entran.
+- Arriba, los dos marcos, siempre los dos aunque muestren lo mismo y lo más grandes posible. Por defecto van 50/50; cada uno tiene su selector de modo (ver "Modos de vista").
+- Debajo del panel angosto: "Diapositiva 6 de 23" con "Faltan 2 clics", SIGUE (la miniatura entera, de al menos 120 de alto) y los controles de zoom. Debajo del ancho: NOTAS. En 50/50, el primer grupo va a la izquierda y NOTAS a la derecha. SIGUE y el zoom van uno al lado del otro si entran; si no, el zoom va debajo.
+- Todo entra sin scroll y sin cortar nada. Si falta alto, las diapositivas se achican lo justo para que entren el contador, SIGUE y el zoom; NOTAS usa el resto y scrollea adentro, con "Siguen más notas ↓".
+- Todos los marcos (paneles, SIGUE y ampliado) usan la proporción de la presentación (`aspectRatio`: 4:3, 16:9 u otra), nunca un 16:9 fijo.
+- El cálculo es el mismo en el iPad (`web/src/layout.ts`) y en la tablet (`SlideLayout.kt`), en las dos orientaciones. En Android vale desde 600 dp en el lado corto; si con esa ventana una diapositiva quedara de menos de 80 dp o SIGUE de menos de 120, se usa el diseño del teléfono.
+- En el iPad respeta las zonas seguras (`env(safe-area-inset-*)`) y mide el alto con `100dvh`.
 - "EN PANTALLA" nunca muestra la exportación: sin captura queda el marco vacío con "Sin vista en vivo", porque la completa adelantaría contenido.
+- La captura de "EN PANTALLA" llega recortada a la diapositiva: el host recorta la ventana del show al rectángulo de la presentación (tamaño de la ventana y `aspectRatio`), sin las barras negras de los costados o de arriba y abajo.
 - Entre capturas no hay parpadeo: la anterior queda hasta que la nueva está decodificada y cambia con el mismo fundido de 160 ms.
-- "Faltan N clics" solo aparece si la diapositiva tiene animaciones pendientes: avisa que el próximo clic no cambia de diapositiva. Con uno: "Falta 1 clic".
-- Con ancho de 600 dp o más en horizontal, "Sigue" (30 %) y las notas van lado a lado. Si las notas pasan de 32 sp o hay poca altura, "Sigue" se reduce a una línea ("Sigue: diapositiva 8"). Los dos se pueden ocultar desde ajustes.
+- "Faltan N clics" solo aparece si la diapositiva tiene animaciones pendientes: avisa que el próximo clic no cambia de diapositiva. Con uno: "Falta 1 clic". Su línea queda reservada, así nada salta.
 
-### Teléfono vertical
+### Teléfono (Android)
 
 ```
 ┌──────────────────────────┐
@@ -102,16 +108,18 @@ La app decide por el `type` del problema, nunca por su `title` o `detail`.
 │ │ proyect. │ │ completa ││
 │ └──────────┘ └──────────┘│
 │ 6 de 23   Faltan 2 clics │
-├────────────┬─────────────┤
-│  siguiente │ SIGUE       │
-│   (chica)  │ Diapo. 8    │
-├────────────┴─────────────┤
+│ SIGUE                    │
+│ ┌──────────┐ [−] 1× [+]  │
+│ │siguiente │             │
+│ └──────────┘             │
 │ NOTAS                    │
 │ Leer Juan 3:16 despacio… │
 └──────────────────────────┘
 ```
 
-Tablet en vertical: como el teléfono. Teléfono en horizontal: como la tablet, con los marcos limitados por el alto.
+- La pantalla puede scrollear. Los marcos ocupan como mucho el 55 % del alto (45 % con menos de 480 dp; en 70/30, 70 % y 60 %) y se achican juntos si no entran.
+- SIGUE (hasta 160 dp de alto) con el zoom al lado; si no entran, el zoom va debajo.
+- NOTAS ocupa lo que queda de la pantalla, al menos 160 dp, y scrollea adentro. En horizontal va al lado de SIGUE.
 
 ### Estados
 
@@ -165,10 +173,10 @@ Lo pidió el pastor, que lee desde COMPLETA y con el 50/50 tenía que hacer zoom
 
 Ampliado (desde cualquiera de los dos)
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ 6 de 23 · Faltan 2 clics                    [50/50] [70/30] [▓ Salir ▓] │
+│ 6 de 23 · Faltan 2 clics      [−] 1× [+]    [50/50] [70/30] [▓ Salir ▓] │
 ├──────────────────────────────────────────────────────────────────────────┤
 │       ┌──────────────────────────────────────────────────────────┐       │
-│       │       el panel elegido, entero en 16:9                   │       │
+│       │   el panel elegido, entero y con su proporción           │       │
 │       └──────────────────────────────────────────────────────────┘       │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
@@ -176,12 +184,12 @@ Ampliado (desde cualquiera de los dos)
 - **Un solo estado para los dos selectores:** panel (`screen` = EN PANTALLA, `full` = COMPLETA) y modo (50/50, 70/30 o ampliado). Por defecto, 50/50 marcado en COMPLETA.
 - **70/30** agranda el panel del selector que se tocó: desde EN PANTALLA queda 70/30; desde COMPLETA, 30/70.
 - **La marca** (fondo ámbar) aparece solo en el selector del panel que se tocó último; el otro queda discreto.
-- **El cambio de proporción se anima** en 200 ms con ease-out. Sin animación si el sistema pide reducir el movimiento (web) o con la escala de animaciones del sistema (Android). Lo de abajo se acomoda solo. En 70/30, en Android, el par puede ocupar hasta el 70 % del alto (60 % en pantallas bajas).
-- **Las imágenes** mantienen 16:9 y entran enteras. Cambiar de modo no las recarga.
+- **El cambio de proporción se anima** en 200 ms con ease-out. Sin animación si el sistema pide reducir el movimiento (web) o con la escala de animaciones del sistema (Android). Lo de abajo se acomoda solo.
+- **Las imágenes** mantienen la proporción de la presentación y entran enteras. Cambiar de modo no las recarga.
 - **En paneles angostos,** "Ampliar" muestra solo el ícono. Si la etiqueta y el selector no entran en una fila, la etiqueta va arriba (y puede ocupar dos líneas). El panel chico nunca es más angosto que su selector: en un teléfono vertical, el 70/30 queda cerca de 60/40. En Android, con letra grande, el texto de los selectores y de la barra del ampliado crece hasta 1,3 veces, para que los botones no se aplasten (TalkBack lee igual su etiqueta).
 - **Ampliado:** el panel ocupa toda la pantalla menos la fila de arriba, que nunca se oculta.
   - A la izquierda, el punto de conexión y "6 de 23 · Faltan 2 clics", o "Diapositiva oculta".
-  - A la derecha, "50/50", "70/30" y un "Salir" grande, en ámbar.
+  - A la derecha, los controles de zoom, "50/50", "70/30" y un "Salir" grande, en ámbar.
   - Si no entran en una fila (teléfono), los botones bajan a una segunda línea. La diapositiva va entera en una caja con su proporción, centrada: un blanco proyectado no pone blanca toda la pantalla.
   - "Salir" vuelve al modo que había antes; "50/50" y "70/30" salen directo a ese modo para ese panel.
   - Ningún gesto entra ni sale: solo los botones. La pulsación larga que muestra los controles no funciona en el ampliado.
@@ -197,6 +205,34 @@ Ampliado (desde cualquiera de los dos)
 | Salir | "Salir" | "Salir de la vista ampliada" |
 
 Se llama "Ampliar" y no "Pantalla completa" para no confundirlo con el panel COMPLETA.
+
+### Zoom
+
+Para leer de cerca una parte de la diapositiva sin cambiar de modo.
+
+```
+[−] 1,5× [+]      ↑
+               ←  ⟲  →
+                  ↓
+```
+
+- Un grupo discreto que nunca tapa una diapositiva: lupa −, el nivel ("1,5×") y lupa +. Con zoom aparecen las flechas en cruz con "Restablecer" en el centro; en 1× no se ven, pero su lugar queda reservado.
+- Se aplica a la imagen del panel marcado: el grande en 70/30, el de la marca en 50/50 y el ampliado. El marco no cambia de tamaño.
+- Niveles: 1×, 1,5×, 2×, 2,5× y 3×. Cada flecha mueve un 20 % de lo que se ve; mantenerla apretada sigue moviendo (a los 400 ms, y después cada 140 ms) y se frena en el borde, donde esa flecha se apaga. "Restablecer" vuelve a 1× centrado.
+- Las transiciones duran 150 ms, sin animación si el sistema pide reducir el movimiento (web) o con la escala de animaciones del sistema (Android).
+- Al cambiar de diapositiva se mantiene el nivel y la vista vuelve arriba al centro.
+- Solo botones: ni pellizcar ni arrastrar. Mantener apretado un botón del zoom no muestra la barra de controles.
+- En el ampliado, los controles van en la fila de arriba, entre el contador y "50/50", "70/30" y "Salir"; si no entran (teléfono), bajan a otra línea.
+- No se guarda: la app siempre arranca en 1×.
+
+| Botón | Etiqueta para VoiceOver y TalkBack |
+|---|---|
+| Lupa − | "Alejar" |
+| Lupa + | "Acercar" |
+| Flechas | "Mover arriba", "Mover abajo", "Mover a la izquierda", "Mover a la derecha" |
+| Centro | "Restablecer zoom" |
+
+Los botones miden 44 × 44 pt en el iPad y 48 × 48 dp en Android.
 
 ### iPad (cliente web)
 
@@ -230,14 +266,15 @@ flowchart LR
 - El código se pide adentro de la app instalada: en iOS el ícono de inicio no comparte cookies con Safari.
 - Sin escáner y sin "Buscar la notebook": el QR lo lee la Cámara del iPad.
 - En la lista de dispositivos de la notebook figura como "iPad" o, desde otro navegador, "Navegador".
-- A− y A+ junto a NOTAS (de 18 a 56 px, de a 4, arranca en 28), guardado en el iPad.
+- Necesita iPadOS 16.4 o superior (Safari 16.4).
+- Sin A− ni A+: las notas van a 28 px.
 - Se actualiza solo: cuando reconecta, si la notebook tiene otra versión de Atril, la página se recarga (una vez por versión). La primera vez, para pasar de la 0.2.0 a la 0.3.0, hay que cerrar Atril en el iPad y abrirlo de nuevo.
 
 ### Interacción
 
 - Una pulsación larga (600 ms) en cualquier parte muestra la barra de controles. Un toque o un scroll no hacen nada, y ningún gesto cambia de diapositiva.
-- La barra es opaca (`surfaceRaised`), no tapa el contador y lleva texto bajo cada ícono: "Letra −", "Letra +", "Siguiente", "Notas", "Ajustes". Los cinco botones tienen el mismo ancho y las etiquetas van en una línea, todas del mismo tamaño: si con la letra del sistema no entran, se achican juntas. Los íconos (también las "A") no cambian con la letra del sistema.
-- Con poca altura (teléfono horizontal, menos de 480 dp), "Sigue" ocupa una sola línea para dejarle lugar a las notas.
+- La barra es opaca (`surfaceRaised`), no tapa el contador y lleva texto bajo cada ícono: "Siguiente", "Notas", "Ajustes". Los tres botones tienen el mismo ancho y las etiquetas van en una línea, todas del mismo tamaño: si con la letra del sistema no entran, se achican juntas. Los íconos no cambian con la letra del sistema.
+- "Siguiente" y "Notas" ocultan SIGUE y NOTAS; en la tablet, su lugar pasa a las diapositivas.
 - Se oculta a los 4 s sin uso (desde la API 29, el tiempo recomendado del sistema si es mayor); cada uso reinicia el tiempo y con TalkBack activo no se oculta.
 - En "En vivo", Atrás pide "Tocá Atrás otra vez para salir".
 - Ajustes vuelve sola a "En vivo" tras 30 s sin uso si hay un show en curso.
@@ -274,7 +311,7 @@ Atkinson Hyperlegible Next (Braille Institute, OFL-1.1), empaquetada en la app. 
 | Contador "6 de 23" | 28 sp, SemiBold | 20 sp |
 | Etiquetas | 14 sp, Bold, tracking +8 % | 12 sp |
 | Notas (default) | 24 sp, interlineado 1,4 | 20 sp |
-| Notas (rango) | 20–64 sp en pasos de 2 | 14–36 sp |
+| Notas (rango, en Ajustes) | 20–64 sp en pasos de 2 | 14–36 sp |
 
 El tamaño efectivo de las notas (ajuste propio × escala de fuente del sistema) tiene un tope de 64 sp.
 
