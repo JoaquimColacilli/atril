@@ -155,8 +155,6 @@ private fun ControlsBar(
     onUse: () -> Unit,
 ) {
     val colors = AtrilTheme.colors
-    val smaller = stringResource(R.string.control_smaller)
-    val larger = stringResource(R.string.control_larger)
     val next = stringResource(R.string.control_next)
     val notes = stringResource(R.string.control_notes)
     val options = stringResource(R.string.control_settings)
@@ -172,7 +170,7 @@ private fun ControlsBar(
     ) {
         val labelStyle =
             fittingStyle(
-                listOf(smaller, larger, next, notes, options),
+                listOf(next, notes, options),
                 if (metrics ==
                     LiveMetrics.Tablet
                 ) {
@@ -183,26 +181,6 @@ private fun ControlsBar(
                 maxWidth / CONTROL_COUNT - BUTTON_PADDING * 2,
             )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ControlButton(
-                Modifier.weight(1f),
-                smaller,
-                labelStyle,
-                selected = null,
-                onClick = {
-                    actions.onNotesSize(metrics, -1)
-                    onUse()
-                },
-            ) { tint -> Letter(SMALL_LETTER, tint) }
-            ControlButton(
-                Modifier.weight(1f),
-                larger,
-                labelStyle,
-                selected = null,
-                onClick = {
-                    actions.onNotesSize(metrics, 1)
-                    onUse()
-                },
-            ) { tint -> Letter(LARGE_LETTER, tint) }
             ControlButton(
                 Modifier.weight(1f),
                 next,
@@ -258,19 +236,6 @@ private fun fittingStyle(
 }
 
 @Composable
-private fun Letter(
-    size: Dp,
-    tint: Color,
-) {
-    val fontSize = with(LocalDensity.current) { size.toSp() }
-    Text(
-        stringResource(R.string.control_letter),
-        color = tint,
-        style = MaterialTheme.typography.titleSmall.copy(fontSize = fontSize, lineHeight = fontSize),
-    )
-}
-
-@Composable
 private fun ControlButton(
     modifier: Modifier,
     label: String,
@@ -311,9 +276,7 @@ private fun ControlButton(
 }
 
 private val BUTTON_PADDING = 2.dp
-private val SMALL_LETTER = 16.dp
-private val LARGE_LETTER = 26.dp
-private const val CONTROL_COUNT = 5
+private const val CONTROL_COUNT = 3
 private const val FIT_ATTEMPTS = 3
 private const val HIDE_AFTER_MILLIS = 4_000L
 private const val LONG_PRESS_MILLIS = 600L

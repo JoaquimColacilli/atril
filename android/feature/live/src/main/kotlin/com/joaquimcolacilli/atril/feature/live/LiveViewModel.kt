@@ -9,7 +9,6 @@ import com.joaquimcolacilli.atril.core.data.PairingRepository
 import com.joaquimcolacilli.atril.core.data.SessionRepository
 import com.joaquimcolacilli.atril.core.data.SettingsStore
 import com.joaquimcolacilli.atril.core.data.di.ApplicationScope
-import com.joaquimcolacilli.atril.core.designsystem.LiveMetrics
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -90,15 +89,6 @@ class LiveViewModel
             applicationScope.launch(start = CoroutineStart.UNDISPATCHED) {
                 settingsStore.setView(layout.panel.stored, layout.size.stored)
             }
-        }
-
-        fun changeNotesSize(
-            metrics: LiveMetrics,
-            steps: Int,
-        ) {
-            val current = metrics.clampNotes(settings.value.notesSizeSp)
-            val next = metrics.clampNotes(current + steps * LiveMetrics.NOTES_STEP_SP)
-            viewModelScope.launch { settingsStore.setNotesSize(next) }
         }
 
         fun toggleNext() {
