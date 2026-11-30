@@ -17,17 +17,21 @@ internal sealed class TokenAuthenticationHandler(
 {
     public const string SchemeName = "AtrilToken";
     public const string DeviceClaim = "atril:device";
+    public const string CookieName = "atril_token";
     private const string BearerPrefix = "Bearer ";
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         string? header = Request.Headers.Authorization;
-        if (header is null || !header.StartsWith(BearerPrefix, StringComparison.Ordinal))
+        var token = header is not null && header.StartsWith(BearerPrefix, StringComparison.Ordinal)
+            ? header[BearerPrefix.Length..].Trim()
+            : Request.Cookies[CookieName];
+        if (string.IsNullOrEmpty(token))
         {
             return Task.FromResult(AuthenticateResult.NoResult());
         }
 
-        var device = devices.FindByToken(header[BearerPrefix.Length..].Trim());
+        var device = devices.FindByToken(token);
         if (device is null)
         {
             return Task.FromResult(AuthenticateResult.Fail("Unknown device token."));

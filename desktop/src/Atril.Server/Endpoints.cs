@@ -44,8 +44,11 @@ internal static partial class Endpoints
         app.MapFallback(() => Problems.Result(Problems.NotFound()));
     }
 
-    private static JsonHttpResult<HealthResponse> Health(TimeProvider time) =>
-        TypedResults.Json(new HealthResponse("ok", time.GetUtcNow()), AtrilJsonContext.Default.HealthResponse);
+    private static JsonHttpResult<HealthResponse> Health(HttpContext context, TimeProvider time)
+    {
+        context.Response.Headers.AccessControlAllowOrigin = "*";
+        return TypedResults.Json(new HealthResponse("ok", time.GetUtcNow()), AtrilJsonContext.Default.HealthResponse);
+    }
 
     private static JsonHttpResult<HelloResponse> Hello(StateStore state) =>
         TypedResults.Json(
@@ -104,6 +107,11 @@ internal static partial class Endpoints
         var device = request.Device with { Name = Truncate(request.Device.Name.Trim()) };
         devices.Pair(device, token);
         ServerLog.Paired(logger, device.Id, device.Name, remote);
+        if (device.Platform == DevicePlatform.Web)
+        {
+            context.Response.Cookies.Append(TokenAuthenticationHandler.CookieName, token, TokenCookie(TimeSpan.FromDays(400)));
+        }
+
         return TypedResults.Json(new PairResponse(token, state.Current.Host), AtrilJsonContext.Default.PairResponse);
     }
 
@@ -170,8 +178,22 @@ internal static partial class Endpoints
         var deviceId = DeviceId(context.User);
         devices.Remove(deviceId);
         ServerLog.Unpaired(logger, deviceId);
+        if (context.Request.Cookies.ContainsKey(TokenAuthenticationHandler.CookieName))
+        {
+            context.Response.Cookies.Delete(TokenAuthenticationHandler.CookieName, TokenCookie(null));
+        }
         return TypedResults.NoContent();
     }
+
+    private static CookieOptions TokenCookie(TimeSpan? maxAge) => new()
+    {
+        HttpOnly = true,
+        SameSite = Microsoft.AspNetCore.Http.SameSiteMode.Strict,
+        Path = "/",
+        Secure = false,
+        IsEssential = true,
+        MaxAge = maxAge,
+    };
 
     private static bool RequestsNewerProtocol(HttpContext context, ILogger logger)
     {

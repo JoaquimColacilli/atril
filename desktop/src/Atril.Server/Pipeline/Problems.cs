@@ -21,6 +21,9 @@ internal static class Problems
     public static ProblemResponse ForbiddenNetwork() =>
         new(ProblemTypes.ForbiddenNetwork, "Solo se aceptan pedidos de la red local", StatusCodes.Status403Forbidden);
 
+    public static ProblemResponse ForbiddenOrigin() =>
+        new(ProblemTypes.ForbiddenOrigin, "El pedido viene de otra página", StatusCodes.Status403Forbidden);
+
     public static ProblemResponse NotFound() =>
         new(ProblemTypes.NotFound, "No existe", StatusCodes.Status404NotFound);
 

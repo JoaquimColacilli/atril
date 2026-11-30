@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 
@@ -38,7 +39,7 @@ public sealed class ServerHarness : IAsyncDisposable
         Connections = new ConnectionTracker(Devices);
         App = AtrilServer.Create(
             new AtrilServerServices(State, Devices, Pairing, Presentations, Connections, Time, Live),
-            new AtrilServerOptions(),
+            new AtrilServerOptions { WebRoot = new PhysicalFileProvider(WebDirectory()) },
             builder =>
             {
                 builder.WebHost.UseTestServer();
@@ -82,7 +83,11 @@ public sealed class ServerHarness : IAsyncDisposable
         return client;
     }
 
-    public static StringContent PairBody(string code, string deviceId = DeviceId, string name = "Galaxy S25 Ultra")
+    public const string IndexMarker = "atril-web-client";
+
+    public const string HashedAsset = "/assets/app-1a2b3c4d.js";
+
+    public static StringContent PairBody(string code, string deviceId = DeviceId, string name = "Galaxy S25 Ultra", string platform = "android")
     {
         var body = new JsonObject
         {
@@ -91,7 +96,7 @@ public sealed class ServerHarness : IAsyncDisposable
             {
                 ["id"] = deviceId,
                 ["name"] = name,
-                ["platform"] = "android",
+                ["platform"] = platform,
                 ["appVersion"] = "0.1.0",
             },
         };
@@ -106,6 +111,16 @@ public sealed class ServerHarness : IAsyncDisposable
         response.EnsureSuccessStatusCode();
         var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
         return json["token"]!.GetValue<string>();
+    }
+
+    public string WebDirectory()
+    {
+        var web = Path.Combine(_directory, "web");
+        Directory.CreateDirectory(Path.Combine(web, "assets"));
+        File.WriteAllText(Path.Combine(web, "index.html"), $"<!doctype html><title>{IndexMarker}</title>");
+        File.WriteAllText(Path.Combine(web, "assets", "app-1a2b3c4d.js"), "console.log(1);");
+        File.WriteAllText(Path.Combine(web, "manifest.webmanifest"), "{}");
+        return web;
     }
 
     public string WriteFile(string name, byte[] content)
