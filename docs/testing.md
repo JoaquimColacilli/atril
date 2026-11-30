@@ -129,7 +129,7 @@ El log del host registra, por cambio de diapositiva, los milisegundos entre el e
 | Eje | Valores |
 |---|---|
 | Estados | Conectando, Esperando PowerPoint, Esperando show, En vivo con clics pendientes, En vivo sin notas, notas largas, negro, blanco, en pausa, oculta, última, terminó, reconectando, imagen pendiente, incompatible; bienvenida, buscando, sin resultados, código, código incorrecto, demasiados intentos, permiso de red local |
-| Modos de vista | 50/50 (el de los estados de arriba), 70/30 desde EN PANTALLA y desde COMPLETA, ampliado de cada panel, en teléfono vertical y tablet horizontal; ampliado reconectando en tablet |
+| Modos de vista | 50/50 (el de los estados de arriba), 70/30 desde EN PANTALLA y desde COMPLETA, ampliado de cada panel, en teléfono vertical y tablet horizontal; ampliado reconectando en tablet; 70/30 y ampliado con letra a 2,0 en teléfono |
 | Dispositivos | Teléfono vertical 411×891 dp, teléfono horizontal 891×411 dp, tablet horizontal 1280×800 dp, tablet vertical 800×1280 dp |
 | Fuente | Escala 1,0 y 1,5; además 2,0 en "En vivo" en teléfono |
 | Tema | Normal; alto contraste en "En vivo" teléfono y tablet |
@@ -142,7 +142,7 @@ En el MVP: los estados de "En vivo" (con clics pendientes, negro, oculta, últim
 
 - Una pulsación larga muestra los controles y se ocultan a los 4 s sin uso; un toque no hace nada.
 - A− y A+ respetan el rango y se guardan.
-- Modos de vista (Robolectric): solo el selector tocado último queda seleccionado; cada selector elige para su panel; en el ampliado, "Salir de la vista ampliada" se ve y sale.
+- Modos de vista (Robolectric): solo el selector tocado último queda seleccionado; cada selector elige para su panel; en el ampliado, "Salir de la vista ampliada" se ve y sale; la pulsación larga muestra los controles fuera del ampliado y no dentro.
 - Ningún gesto cambia de diapositiva.
 - El contador tiene `liveRegion` educada y se anuncia como "Diapositiva 6 de 23".
 - `enableAccessibilityChecks()` necesita API 34 en un dispositivo y no funciona en Robolectric. Sin emulador, los tests de UI verifican con aserciones propias que cada control mida al menos 48 dp y tenga etiqueta, y un test JVM verifica el contraste de los tokens.
@@ -179,9 +179,10 @@ Desde `web/`: `npm run lint`, `npm test`, `npm run build` y `npm run e2e` (neces
 - 70/30 desde cada panel, comprobando que crece el panel tocado y que se mueve la marca;
 - el ampliado de cada panel tapa la pantalla y muestra "Salir" visible y de al menos 44×44;
 - "Salir" vuelve al modo anterior y "50/50" sale directo;
+- ningún cambio de modo pide de nuevo una imagen;
 - al recargar queda el modo guardado y nunca el ampliado.
 
-Otro test simula que la notebook tiene otra versión y comprueba que, al cortar el stream, la página se recarga sola. Las pruebas que reconectan devuelven en `/v1/hello` la versión del build, para que no recarguen. Las capturas de cada corrida van a `web/test-results/screenshots/` (en CI, el artifact `web-screenshots`). Las versionadas de `web/e2e/screenshots/` se actualizan a propósito con `$env:ATRIL_RECORD = '1'; npm run e2e` y se revisan a ojo; no se comparan píxel a píxel.
+Otro test simula que la notebook tiene otra versión y comprueba que, al cortar el stream, la página se recarga sola, y que no se recarga de nuevo por la misma versión. Las pruebas que reconectan devuelven en `/v1/hello` la versión del build, para que no recarguen. Las capturas de cada corrida van a `web/test-results/screenshots/` (en CI, el artifact `web-screenshots`). Las versionadas de `web/e2e/screenshots/` se actualizan a propósito con `$env:ATRIL_RECORD = '1'; npm run e2e` y se revisan a ojo; no se comparan píxel a píxel.
 
 ## Checklists manuales
 

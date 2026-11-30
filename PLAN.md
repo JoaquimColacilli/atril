@@ -77,7 +77,8 @@ Pedido del pastor, que lee desde COMPLETA y con el 50/50 tenía que hacer zoom. 
 | Web: Playwright WebKit con capturas de cada modo en el iPad horizontal y vertical, "Salir" y recarga por versión; arreglo del punto de estado ovalado | hecho |
 | Android: reductor (JUnit), DataStore, ViewModel, selectores, ampliado y Roborazzi de cada modo en teléfono y tablet | hecho |
 | `release.ps1`: los programas que escriben en stderr ya no cortan el script | hecho |
-| `/review`, merge y release v0.3.0 (prerelease) | en curso |
+| `/review` (16 hallazgos: 2 medios en Android, 14 bajos) y arreglos de lo que correspondía; el resto queda en el PR | hecho |
+| Merge y release v0.3.0 (prerelease) | hecho |
 
 ## Alcance de v1
 

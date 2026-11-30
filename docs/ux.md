@@ -178,12 +178,14 @@ Ampliado (desde cualquiera de los dos)
 - **La marca** (fondo ámbar) aparece solo en el selector del panel que se tocó último; el otro queda discreto.
 - **El cambio de proporción se anima** en 200 ms con ease-out. Sin animación si el sistema pide reducir el movimiento (web) o con la escala de animaciones del sistema (Android). Lo de abajo se acomoda solo. En 70/30, en Android, el par puede ocupar hasta el 70 % del alto (60 % en pantallas bajas).
 - **Las imágenes** mantienen 16:9 y entran enteras. Cambiar de modo no las recarga.
-- **En paneles angostos,** "Ampliar" muestra solo el ícono. Si la etiqueta y el selector no entran en una fila, la etiqueta va arriba. El panel chico nunca es más angosto que su selector: en un teléfono vertical, el 70/30 queda cerca de 60/40.
+- **En paneles angostos,** "Ampliar" muestra solo el ícono. Si la etiqueta y el selector no entran en una fila, la etiqueta va arriba (y puede ocupar dos líneas). El panel chico nunca es más angosto que su selector: en un teléfono vertical, el 70/30 queda cerca de 60/40. En Android, con letra grande, el texto de los selectores y de la barra del ampliado crece hasta 1,3 veces, para que los botones no se aplasten (TalkBack lee igual su etiqueta).
 - **Ampliado:** el panel ocupa toda la pantalla menos la fila de arriba, que nunca se oculta.
-  - A la izquierda, "6 de 23 · Faltan 2 clics", o "Diapositiva oculta".
+  - A la izquierda, el punto de conexión y "6 de 23 · Faltan 2 clics", o "Diapositiva oculta".
   - A la derecha, "50/50", "70/30" y un "Salir" grande, en ámbar.
+  - Si no entran en una fila (teléfono), los botones bajan a una segunda línea. La diapositiva va entera en una caja con su proporción, centrada: un blanco proyectado no pone blanca toda la pantalla.
   - "Salir" vuelve al modo que había antes; "50/50" y "70/30" salen directo a ese modo para ese panel.
-  - Ningún gesto entra ni sale: solo los botones.
+  - Ningún gesto entra ni sale: solo los botones. La pulsación larga que muestra los controles no funciona en el ampliado.
+  - Lo que queda tapado no lo leen VoiceOver ni TalkBack. En web, al entrar el foco va a "Salir".
 - **Los avisos se ven en todos los modos.** En el ampliado, "Reconectando…", "Conexión inestable", "En pausa", "PowerPoint no responde" y "desvinculado" van como chips en la fila de arriba. Negro, blanco y fin del show se ven dentro del panel.
 - **Se guardan el panel y el modo** (50/50 o 70/30): en `localStorage` en web y en DataStore en Android. El ampliado nunca se guarda: la app siempre arranca fuera de él.
 
