@@ -1,0 +1,56 @@
+import type { ProbeResult } from './stream';
+
+export type PairResult = 'paired' | 'invalidCode' | 'tooManyAttempts' | 'offline';
+
+export interface PairOutcome {
+  result: PairResult;
+  host: string | null;
+}
+
+export interface WebDevice {
+  id: string;
+  name: string;
+  version: string;
+}
+
+const PROBE_TIMEOUT = 4000;
+
+export async function pair(code: string, device: WebDevice): Promise<PairOutcome> {
+  try {
+    const response = await fetch('/v1/pair', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, device: { id: device.id, name: device.name, platform: 'web', appVersion: device.version } }),
+    });
+    if (response.ok) {
+      const body = (await response.json()) as { host?: { name?: string } };
+      return { result: 'paired', host: body.host && body.host.name ? body.host.name : null };
+    }
+    if (response.status === 401) {
+      return { result: 'invalidCode', host: null };
+    }
+    return { result: response.status === 429 ? 'tooManyAttempts' : 'offline', host: null };
+  } catch {
+    return { result: 'offline', host: null };
+  }
+}
+
+export function probe(): Promise<ProbeResult> {
+  const timeout = new Promise<ProbeResult>((resolve) => {
+    setTimeout(() => resolve('offline'), PROBE_TIMEOUT);
+  });
+  const request = fetch('/v1/state', { credentials: 'same-origin', cache: 'no-store' }).then(
+    (response): ProbeResult => (response.status === 401 ? 'unauthorized' : response.ok ? 'ok' : 'offline'),
+    (): ProbeResult => 'offline',
+  );
+  return Promise.race([request, timeout]);
+}
+
+export async function unpair(): Promise<void> {
+  try {
+    await fetch('/v1/devices/self', { method: 'DELETE', credentials: 'same-origin' });
+  } catch {
+    return;
+  }
+}
