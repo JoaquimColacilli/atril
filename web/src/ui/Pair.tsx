@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { pair, type PairResult } from '../api';
+import { isIpad } from '../device';
 import { deviceId } from '../storage';
 import { text } from '../strings';
 import { Glyph, Message } from './common';
 
-const VERSION = '0.2.0';
+function deviceName(): string {
+  return isIpad(navigator.userAgent, 'ontouchend' in document) ? text.deviceName : text.browserName;
+}
 
 export function Pair({ initialCode, onPaired }: { initialCode: string | null; onPaired: (host: string) => void }) {
   const [code, setCode] = useState(initialCode ?? '');
@@ -18,7 +21,7 @@ export function Pair({ initialCode, onPaired }: { initialCode: string | null; on
     }
     setWorking(true);
     setError(null);
-    const result = await pair(value, { id: deviceId(), name: text.deviceName, version: VERSION });
+    const result = await pair(value, { id: deviceId(), name: deviceName(), version: __APP_VERSION__ });
     setWorking(false);
     if (result.result === 'paired') {
       onPaired(result.host ?? '');

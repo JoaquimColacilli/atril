@@ -53,4 +53,5 @@ export const text = {
   unpairConfirm: (host: string) => `¿Desvincular este iPad de ${host}?`,
   hostLabel: (host: string) => `${host}: tocá para desvincular`,
   deviceName: 'iPad',
+  browserName: 'Navegador',
 };

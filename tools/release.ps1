@@ -64,10 +64,12 @@ if (-not (Test-Path $passwordFile)) { throw "Falta $passwordFile con la contrase
 
 Push-Location (Join-Path $root 'web')
 try {
+    $env:ATRIL_VERSION = $Version
     Invoke-Checked 'npm ci' { npm.cmd ci --no-audit --no-fund }
     Invoke-Checked 'El build del cliente web' { npm.cmd run build }
 }
 finally {
+    Remove-Item Env:ATRIL_VERSION -ErrorAction SilentlyContinue
     Pop-Location
 }
 if (-not (Test-Path (Join-Path $root 'web\dist\index.html'))) { throw 'Falta web\dist\index.html: el host saldría sin el cliente web.' }
