@@ -420,7 +420,7 @@ internal sealed class PowerPointSession : IDisposable
 
         _screenKey = key;
         _triggered = false;
-        _feed.Change(content, key is { Capturable: true } && window != 0 ? ScreenTargets.For(window) : null);
+        _feed.Change(content, key is { Capturable: true } && window != 0 ? ScreenTargets.For(window)?.FitSlide(content.Presentation?.AspectRatio ?? 0) : null);
     }
 
     private void Detach(string reason)

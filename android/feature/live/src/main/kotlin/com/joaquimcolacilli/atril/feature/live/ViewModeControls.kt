@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import com.joaquimcolacilli.atril.core.designsystem.AtrilTheme
 import com.joaquimcolacilli.atril.core.designsystem.LiveMetrics
@@ -81,12 +82,22 @@ private const val EXIT_SP = 20
 private const val BAR_MODE_SP = 16
 private const val MAX_CONTROL_FONT_SCALE = 1.3f
 
-internal fun viewAnimation(): TweenSpec<Float> = tween(VIEW_ANIMATION_MILLIS, easing = LinearOutSlowInEasing)
+internal fun <T> viewAnimation(): TweenSpec<T> = tween(VIEW_ANIMATION_MILLIS, easing = LinearOutSlowInEasing)
 
 @Composable
-private fun controlTextSize(sp: Int): TextUnit {
+internal fun controlTextSize(sp: Int): TextUnit {
     val scale = LocalDensity.current.fontScale
     return (sp * min(scale, MAX_CONTROL_FONT_SCALE) / scale).sp
+}
+
+@Composable
+internal fun cappedStyle(style: TextStyle): TextStyle {
+    val scale = LocalDensity.current.fontScale
+    val factor = min(scale, MAX_CONTROL_FONT_SCALE) / scale
+    return style.copy(
+        fontSize = style.fontSize * factor,
+        lineHeight = if (style.lineHeight.isSpecified) style.lineHeight * factor else style.lineHeight,
+    )
 }
 
 @Immutable
@@ -310,6 +321,8 @@ internal fun ExpandedView(
     notice: String?,
     metrics: LiveMetrics,
     insets: WindowInsets,
+    zoom: ZoomState,
+    onZoom: (ZoomAction) -> Unit,
     onChoose: (ViewMode) -> Unit,
     onExit: () -> Unit,
     content: @Composable () -> Unit,
@@ -325,7 +338,7 @@ internal fun ExpandedView(
         Box(Modifier.fillMaxWidth().padding(horizontal = metrics.margin, vertical = 8.dp)) {
             HeaderRow(
                 label = { ExpandedStatus(slide, tone, notice, metrics) },
-                control = { ExpandedActions(metrics, onChoose, onExit) },
+                control = { ExpandedActions(metrics, zoom, onZoom, onChoose, onExit) },
                 minHeight = 56.dp,
             )
         }
@@ -387,8 +400,28 @@ private fun ExpandedStatus(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExpandedActions(
+    metrics: LiveMetrics,
+    zoom: ZoomState,
+    onZoom: (ZoomAction) -> Unit,
+    onChoose: (ViewMode) -> Unit,
+    onExit: () -> Unit,
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        ZoomSteps(zoom, metrics, onZoom)
+        PanRow(zoom, onZoom)
+        ModeActions(metrics, onChoose, onExit)
+    }
+}
+
+@Composable
+private fun ModeActions(
     metrics: LiveMetrics,
     onChoose: (ViewMode) -> Unit,
     onExit: () -> Unit,

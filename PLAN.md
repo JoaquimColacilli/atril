@@ -80,6 +80,19 @@ Pedido del pastor, que lee desde COMPLETA y con el 50/50 tenía que hacer zoom. 
 | `/review` (16 hallazgos: 2 medios en Android, 14 bajos) y arreglos de lo que correspondía; el resto queda en el PR | hecho |
 | Merge y release v0.3.0 (prerelease) | hecho |
 
+## v0.4.0 — Layout y zoom
+
+Correcciones desde el iPad real (10,2", 4:3, iPadOS 26): en 70/30 la pantalla se cortaba, la captura llegaba con barras negras y A−/A+ ocupaban lugar. Layout calculado que entra sin scroll, marcos con la proporción de la presentación, zoom con botones y recorte de la captura (ux.md y ADR-0013). Primero web, después Android. Rama `feature/layout-y-zoom`, un PR. Sin pruebas en dispositivos.
+
+| Paso | Estado |
+|---|---|
+| Host: recorte de la captura a la diapositiva (`FitSlide`, TDD) y su paso en `--self-test`; DemoServer con `--demo` y mazo 4:3 | hecho |
+| Web: Safari 16.4, reductor del zoom y cálculo del layout (Vitest), pantalla nueva sin A−/A+, zoom en el ampliado | hecho |
+| Web: Playwright en cinco tamaños de iPad, 4:3 y 16:9, cada modo, notas cortas y largas, con y sin zoom, con capturas | hecho |
+| Android: zoom y layout de tablet (JUnit), tablet sin scroll, teléfono con scroll, sin "Letra −" ni "Letra +", Roborazzi de los modos en teléfono y tablet | hecho |
+| `/review` (13 hallazgos: 4 medios y 9 bajos) y arreglos de lo que correspondía; el resto queda en el PR | hecho |
+| Merge y release v0.4.0 (prerelease) | hecho |
+
 ## Alcance de v1
 
 **Incluye**

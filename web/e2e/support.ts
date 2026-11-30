@@ -2,12 +2,10 @@ import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { PORT } from '../playwright.config';
 
-const CONTROL = `http://127.0.0.1:${PORT + 1}`;
-
 export const BUILD_VERSION = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
-export async function control(page: Page, key: string): Promise<void> {
-  const response = await page.request.post(`${CONTROL}/${key}`);
+export async function control(page: Page, key: string, port = PORT): Promise<void> {
+  const response = await page.request.post(`http://127.0.0.1:${port + 1}/${key}`);
   expect(response.status()).toBe(204);
 }
 
@@ -27,8 +25,8 @@ export async function reportHostVersion(page: Page, version: string): Promise<vo
   });
 }
 
-export async function pairInSafari(page: Page): Promise<void> {
-  await page.goto('/?code=123456');
+export async function pairInSafari(page: Page, port = PORT): Promise<void> {
+  await page.goto(`http://127.0.0.1:${port}/?code=123456`);
   await page.getByRole('button', { name: 'Seguir en Safari igual' }).click();
   await page.getByRole('button', { name: 'Listo' }).click();
   await expect(page.getByText('EN PANTALLA')).toBeVisible();

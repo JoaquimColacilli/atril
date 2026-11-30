@@ -1,7 +1,7 @@
 {
   "name": "atril-web",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,8 +11,8 @@
     "e2e": "playwright test"
   },
   "browserslist": [
-    "safari >= 12",
-    "ios_saf >= 12"
+    "safari >= 16.4",
+    "ios_saf >= 16.4"
   ],
   "dependencies": {
     "preact": "10.29.8"

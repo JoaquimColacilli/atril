@@ -57,7 +57,6 @@ fun LiveRoute(
                 onScanQr = onScanQr,
                 onEnterAddress = onEnterAddress,
                 onOpenSettings = onOpenSettings,
-                onNotesSize = viewModel::changeNotesSize,
                 onToggleNext = viewModel::toggleNext,
                 onToggleNotes = viewModel::toggleNotes,
                 onUnpair = viewModel::unpair,

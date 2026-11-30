@@ -2,7 +2,9 @@ package com.joaquimcolacilli.atril.feature.live
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateRectAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
@@ -51,7 +55,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -63,8 +75,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -92,7 +106,6 @@ data class LiveActions(
     val onScanQr: () -> Unit,
     val onEnterAddress: () -> Unit,
     val onOpenSettings: () -> Unit,
-    val onNotesSize: (LiveMetrics, Int) -> Unit,
     val onToggleNext: () -> Unit,
     val onToggleNotes: () -> Unit,
     val onUnpair: () -> Unit,
@@ -275,7 +288,6 @@ private fun Slides(
     view: ViewState,
 ) {
     val slide = state.slide
-    val notes = notesSize(metrics, settings.notesSizeSp)
     val connection = state.bar.connection
     val upcoming = slide.next
     if (upcoming is NextContent.Slide &&
@@ -283,17 +295,31 @@ private fun Slides(
     ) {
         LocalSlideImages.current.prefetch(state.source, upcoming.image)
     }
+    var zoom by remember { mutableStateOf(ZoomState.None) }
+    LaunchedEffect(slide.index) { zoom = zoom.slideChanged() }
+    val onZoom: (ZoomAction) -> Unit = remember { { action -> zoom = zoom.apply(action) } }
     val dim = paneDim(slide, connection)
     val screenBody = remember { movableContentOf { pane: PaneBody -> PaneContent(pane) } }
     val fullBody = remember { movableContentOf { pane: PaneBody -> PaneContent(pane) } }
-    val screenPane = PaneBody(ViewPanel.Screen, slide, state.source, metrics, dim)
-    val fullPane = PaneBody(ViewPanel.Full, slide, state.source, metrics, dim)
+    val screenPane =
+        PaneBody(ViewPanel.Screen, slide, state.source, metrics, dim, zoomFor(ViewPanel.Screen, view, zoom))
+    val fullPane = PaneBody(ViewPanel.Full, slide, state.source, metrics, dim, zoomFor(ViewPanel.Full, view, zoom))
     val expanded = view.expandedPanel
-    val pairFraction by animateFloatAsState(
-        pairFraction(short, view.settled.size),
-        viewAnimation(),
-        label = "pairFraction",
-    )
+    val board =
+        Board(
+            slide = slide,
+            source = state.source,
+            settings = settings,
+            metrics = metrics,
+            connection = connection,
+            notes = notesSize(metrics, settings.notesSizeSp),
+            view = view,
+            zoom = zoom,
+            onZoom = onZoom,
+            onChoose = actions.onChooseView,
+            screen = { if (expanded != ViewPanel.Screen) screenBody(screenPane) },
+            full = { if (expanded != ViewPanel.Full) fullBody(fullPane) },
+        )
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -308,41 +334,24 @@ private fun Slides(
                     .fillMaxWidth()
                     .padding(start = metrics.margin, end = metrics.margin, bottom = metrics.margin),
             ) {
-                val pairHeight = maxHeight * pairFraction
-                Column(Modifier.fillMaxSize()) {
-                    SlidePair(
-                        slide = slide,
-                        metrics = metrics,
-                        limit = pairHeight,
-                        view = view,
-                        onChoose = actions.onChooseView,
-                        screen = { if (expanded != ViewPanel.Screen) screenBody(screenPane) },
-                        full = { if (expanded != ViewPanel.Full) fullBody(fullPane) },
+                val sizes = rememberPaneHeaderSizes(metrics)
+                val estimate = rememberCounterEstimate(metrics)
+                var counter by remember(metrics) { mutableStateOf<Float?>(null) }
+                val input =
+                    SlideLayoutInput(
+                        width = maxWidth.value,
+                        height = maxHeight.value,
+                        ratio = slide.aspectRatio,
+                        weights = view.weights(),
+                        counter = estimate,
+                        header = { panel, width -> (sizes.height(panel, width.dp) + PANE_LABEL_GAP).value },
+                        showNext = settings.showNext,
+                        showNotes = settings.showNotes,
                     )
-                    Spacer(Modifier.height(if (wide) 12.dp else 8.dp))
-                    CounterRow(slide, connection, metrics, full = wide)
-                    if (wide) {
-                        NextAndNotes(
-                            slide,
-                            state.source,
-                            settings,
-                            metrics,
-                            notes,
-                            notes.large || short,
-                            Modifier.weight(1f),
-                        )
-                    } else {
-                        if (settings.showNext) {
-                            Spacer(Modifier.height(12.dp))
-                            NextRow(slide, state.source, metrics)
-                        }
-                        if (settings.showNotes) {
-                            Spacer(Modifier.height(16.dp))
-                            SectionLabel(R.string.live_label_notes, metrics)
-                            Spacer(Modifier.height(8.dp))
-                            Notes(slide, notes.size, Modifier.weight(1f), AtrilTheme.colors.background)
-                        }
-                    }
+                if (metrics == LiveMetrics.Tablet && slideLayout(input).fits) {
+                    FitSlides(board, slideLayout(input.copy(counter = counter ?: estimate)), sizes) { counter = it }
+                } else {
+                    ScrollSlides(board, maxHeight, wide, short)
                 }
             }
         }
@@ -353,11 +362,313 @@ private fun Slides(
                 notice = expandedNotice(state.bar),
                 metrics = metrics,
                 insets = liveInsets(),
+                zoom = zoom,
+                onZoom = onZoom,
                 onChoose = { mode -> actions.onChooseView(expanded, mode) },
                 onExit = actions.onExitExpanded,
             ) {
                 if (expanded == ViewPanel.Screen) screenBody(screenPane) else fullBody(fullPane)
             }
+        }
+    }
+}
+
+private class Board(
+    val slide: SlideContent,
+    val source: SlideSource,
+    val settings: LiveSettings,
+    val metrics: LiveMetrics,
+    val connection: Connection,
+    val notes: TextUnit,
+    val view: ViewState,
+    val zoom: ZoomState,
+    val onZoom: (ZoomAction) -> Unit,
+    val onChoose: (ViewPanel, ViewMode) -> Unit,
+    val screen: @Composable () -> Unit,
+    val full: @Composable () -> Unit,
+) {
+    fun body(panel: ViewPanel): @Composable () -> Unit = if (panel == ViewPanel.Screen) screen else full
+}
+
+private fun zoomFor(
+    panel: ViewPanel,
+    view: ViewState,
+    zoom: ZoomState,
+): ZoomState = if (view.panel == panel) zoom else ZoomState.None
+
+@Composable
+private fun FitSlides(
+    board: Board,
+    layout: SlideLayout,
+    sizes: PaneHeaderSizes,
+    onCounter: (Float) -> Unit,
+) {
+    val metrics = board.metrics
+    val panes = PanelPair(animatedRect(layout.panes.screen), animatedRect(layout.panes.full))
+    val frames = PanelPair(animatedRect(layout.frames.screen), animatedRect(layout.frames.full))
+    val info = animatedRect(layout.infoBox)
+    val notes = animatedRect(layout.notesBox)
+    val next = animatedRect(LayoutRect(0f, 0f, layout.next.width, layout.next.height))
+    val density = LocalDensity.current
+    val fullCounter = rememberFits(counterText(board.slide, full = true), metrics.counter, layout.infoBox.width)
+    Box(Modifier.fillMaxSize()) {
+        for (panel in ViewPanel.entries) {
+            Box(Modifier.placeAt(panes[panel], fixedHeight = false)) {
+                PaneHeader(
+                    panel,
+                    metrics,
+                    board.view.marked(panel),
+                    compact = sizes.compact(layout.panes[panel].width.dp),
+                    onChoose = { board.onChoose(panel, it) },
+                )
+            }
+            SlideFrame(metrics, Modifier.placeAt(frames[panel])) { board.body(panel)() }
+        }
+        Column(Modifier.placeAt(info)) {
+            CounterBlock(
+                board.slide,
+                board.connection,
+                metrics,
+                fullCounter,
+                Modifier.onSizeChanged { onCounter(with(density) { it.height.toDp().value }) },
+            )
+            Spacer(Modifier.height(LayoutSpec.SECTION_GAP.dp))
+            InfoRow(board, layout, next)
+        }
+        if (board.settings.showNotes) {
+            Column(Modifier.placeAt(notes)) {
+                Box(Modifier.height(LayoutSpec.NOTES_LABEL.dp)) { SectionLabel(R.string.live_label_notes, metrics) }
+                Notes(board.slide, board.notes, Modifier.weight(1f), AtrilTheme.colors.background)
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(
+    board: Board,
+    layout: SlideLayout,
+    next: State<Rect>,
+) {
+    val controls = @Composable { ZoomControls(board.zoom, layout.controls, board.metrics, board.onZoom) }
+    if (!board.settings.showNext) {
+        controls()
+        return
+    }
+    val thumbnail =
+        @Composable {
+            Column {
+                Box(Modifier.height(LayoutSpec.NEXT_LABEL.dp)) { SectionLabel(R.string.live_label_next, board.metrics) }
+                NextSlide(board.slide.next, board.slide.aspectRatio, board.source, board.metrics, Modifier.sizeOf(next))
+            }
+        }
+    if (layout.beside) {
+        Row {
+            thumbnail()
+            Spacer(Modifier.width(LayoutSpec.PANE_GAP.dp))
+            Column {
+                Spacer(Modifier.height(LayoutSpec.NEXT_LABEL.dp))
+                controls()
+            }
+        }
+    } else {
+        Column {
+            thumbnail()
+            Spacer(Modifier.height(LayoutSpec.CONTROLS_GAP.dp))
+            controls()
+        }
+    }
+}
+
+@Composable
+private fun ScrollSlides(
+    board: Board,
+    viewport: Dp,
+    wide: Boolean,
+    short: Boolean,
+) {
+    val metrics = board.metrics
+    val pairFraction by animateFloatAsState(
+        pairFraction(short, board.view.settled.size),
+        viewAnimation(),
+        label = "pairFraction",
+    )
+    Layout(
+        contents =
+            listOf(
+                {
+                    Column(Modifier.fillMaxWidth()) {
+                        SlidePair(
+                            slide = board.slide,
+                            metrics = metrics,
+                            limit = viewport * pairFraction,
+                            view = board.view,
+                            onChoose = board.onChoose,
+                            screen = board.screen,
+                            full = board.full,
+                        )
+                        Spacer(Modifier.height(if (wide) 12.dp else 8.dp))
+                        CounterRow(board.slide, board.connection, metrics, full = wide)
+                        Spacer(Modifier.height(12.dp))
+                    }
+                },
+                { PhoneNextRow(board) },
+                {
+                    if (board.settings.showNotes) {
+                        Column {
+                            SectionLabel(R.string.live_label_notes, metrics)
+                            Spacer(Modifier.height(8.dp))
+                            Notes(board.slide, board.notes, Modifier.weight(1f), AtrilTheme.colors.background)
+                        }
+                    }
+                },
+            ),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+    ) { (top, side, notes), constraints ->
+        val width = constraints.maxWidth
+        val gap = PHONE_NOTES_GAP.roundToPx()
+        val upper = top.first().measure(Constraints(maxWidth = width))
+        val beside = wide && notes.isNotEmpty()
+        val sideWidth = if (beside) (width - gap) / 2 else width
+        val lower = side.first().measure(Constraints(maxWidth = sideWidth))
+        val notesTop = if (beside) upper.height else upper.height + lower.height + gap
+        val notesHeight =
+            maxOf(PHONE_NOTES_MIN.roundToPx(), viewport.roundToPx() - notesTop, if (beside) lower.height else 0)
+        val text =
+            notes.firstOrNull()?.measure(
+                Constraints.fixed(if (beside) width - sideWidth - gap else width, notesHeight),
+            )
+        val height = if (text == null) upper.height + lower.height else notesTop + notesHeight
+        layout(width, maxOf(height, constraints.minHeight)) {
+            upper.place(0, 0)
+            lower.place(0, upper.height)
+            text?.place(if (beside) sideWidth + gap else 0, notesTop)
+        }
+    }
+}
+
+@Composable
+private fun PhoneNextRow(board: Board) {
+    val metrics = board.metrics
+    val ratio = board.slide.aspectRatio
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stack = LayoutSpec.controls(ControlsShape.Stack).width.dp
+        val row = LayoutSpec.controls(ControlsShape.Row).width.dp
+        val beside = maxWidth - stack - LayoutSpec.PANE_GAP.dp >= PHONE_NEXT_MIN * ratio
+        val alone = if (maxWidth >= row) ControlsShape.Row else ControlsShape.Stack
+        val thumbnail =
+            @Composable { modifier: Modifier ->
+                Column(modifier) {
+                    Box(Modifier.height(LayoutSpec.NEXT_LABEL.dp)) { SectionLabel(R.string.live_label_next, metrics) }
+                    NextSlide(
+                        board.slide.next,
+                        ratio,
+                        board.source,
+                        metrics,
+                        Modifier.widthIn(max = PHONE_NEXT_MAX * ratio).fillMaxWidth(),
+                    )
+                }
+            }
+        when {
+            !board.settings.showNext -> {
+                ZoomControls(board.zoom, alone, metrics, board.onZoom)
+            }
+
+            beside -> {
+                Row(Modifier.fillMaxWidth()) {
+                    thumbnail(Modifier.weight(1f, fill = false))
+                    Spacer(Modifier.width(LayoutSpec.PANE_GAP.dp))
+                    ZoomControls(board.zoom, ControlsShape.Stack, metrics, board.onZoom)
+                }
+            }
+
+            else -> {
+                Column(Modifier.fillMaxWidth()) {
+                    thumbnail(Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(LayoutSpec.CONTROLS_GAP.dp))
+                    ZoomControls(board.zoom, alone, metrics, board.onZoom)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun animatedRect(target: LayoutRect): State<Rect> =
+    animateRectAsState(Rect(target.x, target.y, target.right, target.bottom), viewAnimation(), label = "layout")
+
+private fun Modifier.placeAt(
+    rect: State<Rect>,
+    fixedHeight: Boolean = true,
+): Modifier =
+    layout { measurable, constraints ->
+        val box = rect.value
+        val width =
+            box.width.dp
+                .roundToPx()
+                .coerceAtLeast(0)
+        val child =
+            if (fixedHeight) {
+                Constraints.fixed(
+                    width,
+                    box.height.dp
+                        .roundToPx()
+                        .coerceAtLeast(0),
+                )
+            } else {
+                Constraints(minWidth = width, maxWidth = width)
+            }
+        val placeable = measurable.measure(child)
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            placeable.place(box.left.dp.roundToPx(), box.top.dp.roundToPx())
+        }
+    }
+
+private fun Modifier.sizeOf(rect: State<Rect>): Modifier =
+    layout { measurable, _ ->
+        val box = rect.value
+        val placeable =
+            measurable.measure(
+                Constraints.fixed(
+                    box.width.dp
+                        .roundToPx()
+                        .coerceAtLeast(0),
+                    box.height.dp
+                        .roundToPx()
+                        .coerceAtLeast(0),
+                ),
+            )
+        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+
+@Composable
+private fun rememberCounterEstimate(metrics: LiveMetrics): Float {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(measurer, density, metrics) {
+        with(density) {
+            (measurer.measure(SAMPLE, metrics.counter).size.height + measurer.measure(SAMPLE, metrics.chip).size.height)
+                .toDp()
+                .value
+        }
+    }
+}
+
+@Composable
+private fun rememberFits(
+    text: String,
+    style: TextStyle,
+    width: Float,
+): Boolean {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(measurer, density, text, style, width) {
+        with(density) {
+            measurer
+                .measure(text, style, maxLines = 1, softWrap = false)
+                .size.width
+                .toDp()
+                .value <= width
         }
     }
 }
@@ -369,17 +680,30 @@ private data class PaneBody(
     val source: SlideSource,
     val metrics: LiveMetrics,
     val dim: Float,
+    val zoom: ZoomState,
 )
 
 @Composable
 private fun PaneContent(pane: PaneBody) {
-    Box(Modifier.fillMaxSize()) {
+    val scale by animateFloatAsState(pane.zoom.scale, zoomAnimation(), label = "zoomScale")
+    val x by animateFloatAsState(pane.zoom.x, zoomAnimation(), label = "zoomX")
+    val y by animateFloatAsState(pane.zoom.y, zoomAnimation(), label = "zoomY")
+    val zoomed: GraphicsLayerScope.() -> Unit = {
+        transformOrigin = TransformOrigin(0f, 0f)
+        scaleX = scale
+        scaleY = scale
+        translationX = (CENTER - x * scale) * size.width
+        translationY = (CENTER - y * scale) * size.height
+    }
+    Box(Modifier.fillMaxSize().clipToBounds()) {
         when (pane.panel) {
-            ViewPanel.Screen -> LiveContent(pane.slide, pane.source, pane.metrics, pane.dim)
-            ViewPanel.Full -> FullContent(pane.slide, pane.source, pane.metrics, pane.dim)
+            ViewPanel.Screen -> LiveContent(pane.slide, pane.source, pane.metrics, pane.dim, zoomed)
+            ViewPanel.Full -> FullContent(pane.slide, pane.source, pane.metrics, pane.dim, zoomed)
         }
     }
 }
+
+private fun zoomAnimation(): TweenSpec<Float> = tween(ZOOM_ANIMATION_MILLIS, easing = FastOutSlowInEasing)
 
 private fun paneDim(
     slide: SlideContent,
@@ -434,20 +758,15 @@ private fun expandedNotice(bar: TopBar): String? {
     }
 }
 
-private data class NotesSize(
-    val size: TextUnit,
-    val large: Boolean,
-)
-
 @Composable
 private fun notesSize(
     metrics: LiveMetrics,
     ownSp: Int?,
-): NotesSize {
+): TextUnit {
     val fontScale = LocalDensity.current.fontScale
     val own = metrics.clampNotes(ownSp)
     val effective = min(own * fontScale, LiveMetrics.NOTES_EFFECTIVE_MAX_SP.toFloat())
-    return NotesSize((effective / fontScale).sp, effective > LARGE_NOTES_SP)
+    return (effective / fontScale).sp
 }
 
 @Composable
@@ -675,10 +994,11 @@ private fun BoxScope.LiveContent(
     source: SlideSource,
     metrics: LiveMetrics,
     dim: Float,
+    zoomed: GraphicsLayerScope.() -> Unit,
 ) {
     when (val live = slide.live) {
         is LiveView.Capture -> {
-            LiveImage(source, live.path, Modifier.fillMaxSize().alpha(dim))
+            LiveImage(source, live.path, Modifier.fillMaxSize().alpha(dim).graphicsLayer(zoomed))
         }
 
         LiveView.Black -> {
@@ -736,13 +1056,14 @@ private fun FullContent(
     source: SlideSource,
     metrics: LiveMetrics,
     dim: Float,
+    zoomed: GraphicsLayerScope.() -> Unit,
 ) {
     Crossfade(
         targetState = slide.index to slide.image,
         animationSpec = tween(SLIDE_FADE_MILLIS, easing = FastOutSlowInEasing),
         label = "slide",
     ) { (index, image) ->
-        SlideImage(source, image, Modifier.fillMaxSize().alpha(dim)) {
+        SlideImage(source, image, Modifier.fillMaxSize().alpha(dim), Modifier.graphicsLayer(zoomed)) {
             Column(
                 modifier = Modifier.fillMaxSize().background(AtrilTheme.colors.surface),
                 verticalArrangement = Arrangement.Center,
@@ -809,6 +1130,7 @@ private fun SlideImage(
     source: SlideSource,
     path: String?,
     modifier: Modifier,
+    imageModifier: Modifier = Modifier,
     placeholder: @Composable () -> Unit,
 ) {
     if (path == null) {
@@ -820,7 +1142,13 @@ private fun SlideImage(
     Box(modifier) {
         if (failed) placeholder()
         key(attempt) {
-            LocalSlideImages.current.image(source, path, Modifier.fillMaxSize(), { failed = true }, { failed = false })
+            LocalSlideImages.current.image(
+                source,
+                path,
+                Modifier.fillMaxSize().then(imageModifier),
+                { failed = true },
+                { failed = false },
+            )
         }
     }
     LaunchedEffect(failed, attempt) {
@@ -831,7 +1159,6 @@ private fun SlideImage(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CounterRow(
     slide: SlideContent,
@@ -840,65 +1167,97 @@ private fun CounterRow(
     full: Boolean,
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        FlowRow(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val position = slide.position
-            if (position != null) {
-                val counter = stringResource(R.string.live_counter, position, slide.total)
-                val visible = if (full) counter else stringResource(R.string.live_counter_short, position, slide.total)
-                Text(
-                    text = visible,
-                    style = metrics.counter,
-                    color = AtrilTheme.colors.textPrimary,
-                    modifier =
-                        Modifier.align(Alignment.CenterVertically).semantics {
-                            contentDescription = counter
-                            liveRegion = LiveRegionMode.Polite
-                        },
-                )
-            } else {
-                StatusChip(
-                    stringResource(R.string.live_hidden),
-                    Tone.Neutral,
-                    Modifier.align(Alignment.CenterVertically),
-                    metrics.chip,
-                )
-            }
-            if (slide.paused) {
-                StatusChip(
-                    stringResource(R.string.live_paused),
-                    Tone.Warning,
-                    Modifier.align(Alignment.CenterVertically),
-                    metrics.chip,
-                )
-            }
-            if (slide.powerPointBusy) {
-                StatusChip(
-                    stringResource(R.string.live_busy),
-                    Tone.Warning,
-                    Modifier.align(Alignment.CenterVertically),
-                    metrics.chip,
-                )
-            }
-            if (connection == Connection.Unstable) {
-                StatusChip(
-                    stringResource(R.string.live_unstable),
-                    Tone.Warning,
-                    Modifier.align(Alignment.CenterVertically),
-                    metrics.chip,
-                )
-            }
-        }
+        CounterLine(slide, connection, metrics, full, Modifier.weight(1f))
         if (slide.clicksRemaining > 0 && slide.ended == null) {
             Spacer(Modifier.width(12.dp))
+            ClicksText(slide, metrics)
+        }
+    }
+}
+
+@Composable
+private fun CounterBlock(
+    slide: SlideContent,
+    connection: Connection,
+    metrics: LiveMetrics,
+    full: Boolean,
+    modifier: Modifier,
+) {
+    Column(modifier.fillMaxWidth()) {
+        CounterLine(slide, connection, metrics, full, Modifier.fillMaxWidth())
+        ClicksText(slide, metrics)
+    }
+}
+
+@Composable
+private fun ClicksText(
+    slide: SlideContent,
+    metrics: LiveMetrics,
+) {
+    val pending = slide.clicksRemaining > 0 && slide.ended == null
+    Text(
+        text =
+            if (pending) {
+                pluralStringResource(R.plurals.live_clicks, slide.clicksRemaining, slide.clicksRemaining)
+            } else {
+                ""
+            },
+        style = metrics.chip,
+        color = AtrilTheme.colors.brand,
+    )
+}
+
+@Composable
+private fun counterText(
+    slide: SlideContent,
+    full: Boolean,
+): String {
+    val position = slide.position ?: return stringResource(R.string.live_hidden)
+    return if (full) {
+        stringResource(R.string.live_counter, position, slide.total)
+    } else {
+        stringResource(R.string.live_counter_short, position, slide.total)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CounterLine(
+    slide: SlideContent,
+    connection: Connection,
+    metrics: LiveMetrics,
+    full: Boolean,
+    modifier: Modifier,
+) {
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (slide.position != null) {
+            val counter = counterText(slide, full = true)
             Text(
-                pluralStringResource(R.plurals.live_clicks, slide.clicksRemaining, slide.clicksRemaining),
-                style = metrics.chip,
-                color = AtrilTheme.colors.brand,
+                text = counterText(slide, full),
+                style = metrics.counter,
+                color = AtrilTheme.colors.textPrimary,
+                modifier =
+                    Modifier.semantics {
+                        contentDescription = counter
+                        liveRegion = LiveRegionMode.Polite
+                    },
             )
+        } else {
+            StatusChip(stringResource(R.string.live_hidden), Tone.Neutral, Modifier, metrics.chip)
+        }
+        if (slide.paused) {
+            StatusChip(stringResource(R.string.live_paused), Tone.Warning, Modifier, metrics.chip)
+        }
+        if (slide.powerPointBusy) {
+            StatusChip(stringResource(R.string.live_busy), Tone.Warning, Modifier, metrics.chip)
+        }
+        if (connection == Connection.Unstable) {
+            StatusChip(stringResource(R.string.live_unstable), Tone.Warning, Modifier, metrics.chip)
         }
     }
 }
@@ -908,55 +1267,12 @@ private fun SectionLabel(
     text: Int,
     metrics: LiveMetrics,
 ) {
-    Text(stringResource(text), style = metrics.label, color = AtrilTheme.colors.textSecondary)
-}
-
-@Composable
-private fun NextAndNotes(
-    slide: SlideContent,
-    source: SlideSource,
-    settings: LiveSettings,
-    metrics: LiveMetrics,
-    notes: NotesSize,
-    compactNext: Boolean,
-    modifier: Modifier,
-) {
-    if (!settings.showNext && !settings.showNotes) {
-        return
-    }
-    Row(modifier.fillMaxWidth().padding(top = 16.dp)) {
-        if (settings.showNext) {
-            Column(Modifier.weight(if (settings.showNotes) NEXT_FRACTION else 1f).fillMaxHeight()) {
-                val next = slide.next
-                if (compactNext) {
-                    Text(
-                        text =
-                            if (next is NextContent.Slide) {
-                                stringResource(R.string.live_next_number, next.index)
-                            } else {
-                                stringResource(R.string.live_last)
-                            },
-                        style = metrics.chip,
-                        color = AtrilTheme.colors.textPrimary,
-                    )
-                } else {
-                    SectionLabel(R.string.live_label_next, metrics)
-                    Spacer(Modifier.height(8.dp))
-                    NextSlide(next, slide.aspectRatio, source, metrics, Modifier)
-                }
-            }
-        }
-        if (settings.showNext && settings.showNotes) {
-            Spacer(Modifier.width(metrics.margin))
-        }
-        if (settings.showNotes) {
-            Column(Modifier.weight(if (settings.showNext) 1f - NEXT_FRACTION else 1f).fillMaxHeight()) {
-                SectionLabel(R.string.live_label_notes, metrics)
-                Spacer(Modifier.height(8.dp))
-                Notes(slide, notes.size, Modifier.weight(1f), AtrilTheme.colors.background)
-            }
-        }
-    }
+    Text(
+        stringResource(text),
+        style = cappedStyle(metrics.label),
+        color = AtrilTheme.colors.textSecondary,
+        maxLines = 1,
+    )
 }
 
 @Composable
@@ -1002,30 +1318,6 @@ private fun NextSlide(
 }
 
 @Composable
-private fun NextRow(
-    slide: SlideContent,
-    source: SlideSource,
-    metrics: LiveMetrics,
-) {
-    val next = slide.next
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        NextSlide(next, slide.aspectRatio, source, metrics, Modifier.fillMaxWidth(NEXT_THUMB_FRACTION))
-        if (next is NextContent.Slide) {
-            Spacer(Modifier.width(12.dp))
-            Column {
-                SectionLabel(R.string.live_label_next, metrics)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.live_slide_number, next.index),
-                    style = metrics.chip,
-                    color = AtrilTheme.colors.textPrimary,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun Notes(
     slide: SlideContent,
     size: TextUnit,
@@ -1035,6 +1327,10 @@ private fun Notes(
     val scroll = rememberScrollState()
     LaunchedEffect(slide.index) { scroll.scrollTo(0) }
     val empty = slide.notes.isBlank()
+    val room = with(LocalDensity.current) { MORE_ROOM.roundToPx() }
+    var padded by remember { mutableStateOf(false) }
+    val overflows = scroll.maxValue != Int.MAX_VALUE && scroll.maxValue - (if (padded) room else 0) > 0
+    LaunchedEffect(overflows) { padded = overflows }
     Box(modifier.fillMaxWidth()) {
         Text(
             text = if (empty) stringResource(R.string.live_no_notes) else slide.notes,
@@ -1048,11 +1344,10 @@ private fun Notes(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .verticalScroll(
-                        scroll,
-                    ).padding(bottom = if (scroll.canScrollForward) 40.dp else 0.dp),
+                    .verticalScroll(scroll)
+                    .padding(bottom = if (padded) MORE_ROOM else 0.dp),
         )
-        if (scroll.canScrollForward) {
+        if (overflows && scroll.canScrollForward) {
             Text(
                 text = stringResource(R.string.live_more_notes),
                 style = MaterialTheme.typography.labelMedium,
@@ -1076,12 +1371,17 @@ private const val PAIR_FRACTION = 0.55f
 private const val SHORT_PAIR_FRACTION = 0.45f
 private const val LARGE_PAIR_FRACTION = 0.7f
 private const val SHORT_LARGE_PAIR_FRACTION = 0.6f
-private const val NEXT_FRACTION = 0.3f
 private val PANE_GAP = 12.dp
 private val PANE_LABEL_GAP = 6.dp
-private const val LARGE_NOTES_SP = 32f
+private val PHONE_NOTES_MIN = 160.dp
+private val PHONE_NOTES_GAP = 16.dp
+private val MORE_ROOM = 40.dp
+private val PHONE_NEXT_MIN = 96.dp
+private val PHONE_NEXT_MAX = 160.dp
 private const val TICK_MILLIS = 1_000L
 private const val SLIDE_FADE_MILLIS = 160
+private const val ZOOM_ANIMATION_MILLIS = 150
 private const val IMAGE_RETRY_MILLIS = 3_000L
 private const val DISCONNECTED_DIM = 0.4f
-private const val NEXT_THUMB_FRACTION = 0.4f
+private const val CENTER = 0.5f
+private const val SAMPLE = "0"

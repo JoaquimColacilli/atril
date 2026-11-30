@@ -49,9 +49,14 @@
     <string name="live_elapsed">Tiempo de la presentación: %1$s</string>
     <string name="live_back_again">Tocá Atrás otra vez para salir</string>
     <string name="live_show_controls">Mostrar los controles</string>
-    <string name="control_letter" translatable="false">A</string>
-    <string name="control_smaller">Letra −</string>
-    <string name="control_larger">Letra +</string>
+    <string name="live_zoom_in">Acercar</string>
+    <string name="live_zoom_out">Alejar</string>
+    <string name="live_zoom_reset">Restablecer zoom</string>
+    <string name="live_zoom_level">%1$s×</string>
+    <string name="live_pan_up">Mover arriba</string>
+    <string name="live_pan_down">Mover abajo</string>
+    <string name="live_pan_left">Mover a la izquierda</string>
+    <string name="live_pan_right">Mover a la derecha</string>
     <string name="control_next">Siguiente</string>
     <string name="control_notes">Notas</string>
     <string name="control_settings">Ajustes</string>

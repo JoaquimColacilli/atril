@@ -3,17 +3,11 @@ import { DEFAULT_LAYOUT, type Layout, readLayout, writeLayout } from './view';
 const KEYS = {
   device: 'atril.device',
   host: 'atril.host',
-  notes: 'atril.notes',
   autolock: 'atril.autolock',
   safari: 'atril.safari',
   view: 'atril.view',
   reloadedFor: 'atril.reloadedFor',
 } as const;
-
-export const NOTES_DEFAULT = 28;
-export const NOTES_MIN = 18;
-export const NOTES_MAX = 56;
-export const NOTES_STEP = 4;
 
 function read(key: string): string | null {
   try {
@@ -60,21 +54,6 @@ export function pairedHost(): string | null {
 
 export function rememberHost(name: string | null): void {
   write(KEYS.host, name);
-}
-
-export function notesSize(): number {
-  const stored = Number(read(KEYS.notes));
-  return clampNotes(stored > 0 ? stored : NOTES_DEFAULT);
-}
-
-export function saveNotesSize(size: number): number {
-  const clamped = clampNotes(size);
-  write(KEYS.notes, String(clamped));
-  return clamped;
-}
-
-export function clampNotes(size: number): number {
-  return Math.min(NOTES_MAX, Math.max(NOTES_MIN, Math.round(size)));
 }
 
 export function autolockShown(): boolean {

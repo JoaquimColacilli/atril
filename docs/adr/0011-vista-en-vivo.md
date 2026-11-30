@@ -4,6 +4,7 @@
 **Fecha:** 2026-11-29
 **Decide:** Joaco
 **Reemplaza:** la parte de ADR-0003 sobre animaciones y, en ADR-0009, la decisión de no escuchar eventos
+**Actualizada por:** ADR-0013 (la captura se recorta al rectángulo de la diapositiva)
 
 ## Contexto
 Con PowerPoint real, la diapositiva exportada (`Slide.Export`) muestra todas las animaciones aplicadas: el pastor no ve qué apareció ya en el proyector. Hace falta ver las dos cosas: lo que se proyecta, paso a paso, y la diapositiva completa.
