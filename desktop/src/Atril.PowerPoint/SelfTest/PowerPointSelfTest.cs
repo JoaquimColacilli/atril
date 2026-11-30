@@ -177,7 +177,9 @@ public static class PowerPointSelfTest
         var view = scope.Track(window.View);
         var running = WaitFor(session, () => session.Published.Show is { Status: ShowStatus.Running, Position: 1, Total: SlideCount - 1 }, StepTimeout);
         steps.Add(new SelfTestStep("Iniciar el show", running, clock.ElapsedMilliseconds, Describe(session)));
-        steps.Add(CaptureWindow(scenario.Grabber, (nint)window.HWND));
+        var aspectRatio = session.Published.Presentation?.AspectRatio ?? 0;
+        steps.Add(CaptureWindow(scenario.Grabber, (nint)window.HWND, aspectRatio));
+        steps.Add(CropCapture(scenario.Grabber, (nint)window.HWND, aspectRatio));
 
         clock.Restart();
         view.Next();
@@ -312,11 +314,11 @@ public static class PowerPointSelfTest
         return string.Create(CultureInfo.InvariantCulture, $"{width}×{height}");
     }
 
-    private static SelfTestStep CaptureWindow(IScreenGrabber grabber, nint window)
+    private static SelfTestStep CaptureWindow(IScreenGrabber grabber, nint window, double aspectRatio)
     {
         const string Name = "Captura de la ventana del show";
         var clock = Stopwatch.StartNew();
-        if (ScreenTargets.For(window) is not { } target)
+        if (ScreenTargets.For(window)?.FitSlide(aspectRatio) is not { } target)
         {
             return new SelfTestStep(Name, false, clock.ElapsedMilliseconds, "no se pudo leer el rectángulo de la ventana del show");
         }
@@ -335,6 +337,54 @@ public static class PowerPointSelfTest
             _ => string.Empty,
         };
         return new SelfTestStep(Name, frame is { Blank: false } && encoded is not null, clock.ElapsedMilliseconds, detail + problem);
+    }
+
+    private static SelfTestStep CropCapture(IScreenGrabber grabber, nint window, double aspectRatio)
+    {
+        const string Name = "Recorte de la captura a la diapositiva";
+        var clock = Stopwatch.StartNew();
+        if (ScreenTargets.For(window) is not { } whole)
+        {
+            return new SelfTestStep(Name, false, clock.ElapsedMilliseconds, "no se pudo leer el rectángulo de la ventana del show");
+        }
+
+        var slide = whole.FitSlide(aspectRatio);
+        var size = string.Create(CultureInfo.InvariantCulture, $"{slide.Width}×{slide.Height} de {whole.Width}×{whole.Height}");
+        if (slide == whole)
+        {
+            return new SelfTestStep(Name, true, clock.ElapsedMilliseconds, size + ": la ventana tiene el aspecto de la diapositiva, no hay barras");
+        }
+
+        var barsBlack = Bars(whole, slide).All(bar =>
+        {
+            using var frame = grabber.Grab(bar);
+            return frame is { Blank: true };
+        });
+        using var inside = grabber.Grab(slide);
+        var slideVisible = inside is { Blank: false };
+        var problem = (barsBlack, slideVisible) switch
+        {
+            (true, true) => "; barras negras afuera y la diapositiva adentro",
+            (true, false) => "; la diapositiva salió negra",
+            _ => "; las barras no son negras: el recorte no coincide con la diapositiva",
+        };
+        return new SelfTestStep(Name, barsBlack && slideVisible, clock.ElapsedMilliseconds, size + problem);
+    }
+
+    private static IEnumerable<ScreenTarget> Bars(ScreenTarget whole, ScreenTarget slide)
+    {
+        var bars = slide.Width < whole.Width
+            ? new[]
+            {
+                whole with { Width = slide.Left - whole.Left },
+                whole with { Left = slide.Left + slide.Width, Width = whole.Left + whole.Width - (slide.Left + slide.Width) },
+            }
+            : new[]
+            {
+                whole with { Height = slide.Top - whole.Top },
+                whole with { Top = slide.Top + slide.Height, Height = whole.Top + whole.Height - (slide.Top + slide.Height) },
+            };
+        return bars.Where(bar => bar.Width > 0 && bar.Height > 0);
     }
 
     private static SelfTestStep LiveClick(PowerPointSession session, StateStore state, PowerPointInterop.SlideShowView view)
