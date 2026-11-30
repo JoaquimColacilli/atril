@@ -210,7 +210,7 @@ fun LiveScreen(
             }
 
             is LiveUiState.Slides -> {
-                LiveControls(metrics, settings, actions, controlsVisible) {
+                LiveControls(metrics, settings, actions, controlsVisible, enabled = view.expandedPanel == null) {
                     Slides(state, settings, metrics, wide, short, actions, view)
                 }
             }
@@ -349,6 +349,7 @@ private fun Slides(
         if (expanded != null) {
             ExpandedView(
                 slide = slide,
+                tone = connectionTone(connection),
                 notice = expandedNotice(state.bar),
                 metrics = metrics,
                 insets = liveInsets(),
@@ -398,6 +399,13 @@ private fun pairFraction(
         size == PanelSize.Large -> LARGE_PAIR_FRACTION
         short -> SHORT_PAIR_FRACTION
         else -> PAIR_FRACTION
+    }
+
+private fun connectionTone(connection: Connection): Tone =
+    when (connection) {
+        Connection.Live -> Tone.Live
+        Connection.Unstable, is Connection.Reconnecting -> Tone.Warning
+        Connection.Unpaired -> Tone.Danger
     }
 
 @Composable
@@ -570,34 +578,77 @@ private fun SlidePair(
     val target = view.weights()
     val screenWeight by animateFloatAsState(target.screen, viewAnimation(), label = "screenWeight")
     val fullWeight by animateFloatAsState(target.full, viewAnimation(), label = "fullWeight")
+    val sizes = rememberPaneHeaderSizes(metrics)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val available = maxWidth - PANE_GAP
-        val smallest = minOf(MIN_PANE_WIDTH, available / 2)
-        var screenWidth =
+        val smallest = minOf(sizes.compactControl, available / 2)
+        val baseScreen =
             (available * (screenWeight / (screenWeight + fullWeight))).coerceIn(
                 smallest,
                 available - smallest,
             )
-        var fullWidth = available - screenWidth
-        val header = PANE_HEADER_MIN + PANE_LABEL_GAP
-        val tallest = maxOf(screenWidth, fullWidth) / slide.aspectRatio
-        if (tallest + header > limit && tallest > 0.dp) {
-            val scale = ((limit - header) / tallest).coerceIn(0f, 1f)
-            screenWidth = (screenWidth * scale).coerceAtLeast(smallest)
-            fullWidth = (fullWidth * scale).coerceAtLeast(smallest)
-        }
+        val (screenWidth, fullWidth) =
+            fitPair(baseScreen, available - baseScreen, slide.aspectRatio, limit, smallest) { screenPane, fullPane ->
+                maxOf(sizes.height(ViewPanel.Screen, screenPane), sizes.height(ViewPanel.Full, fullPane)) +
+                    PANE_LABEL_GAP
+            }
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(PANE_GAP, Alignment.CenterHorizontally),
         ) {
-            Pane(ViewPanel.Screen, screenWidth, slide.aspectRatio, metrics, view.marked(ViewPanel.Screen), {
-                onChoose(ViewPanel.Screen, it)
-            }, screen)
-            Pane(ViewPanel.Full, fullWidth, slide.aspectRatio, metrics, view.marked(ViewPanel.Full), {
-                onChoose(ViewPanel.Full, it)
-            }, full)
+            Pane(
+                ViewPanel.Screen,
+                screenWidth,
+                slide.aspectRatio,
+                metrics,
+                sizes.compact(
+                    screenWidth,
+                ),
+                view.marked(ViewPanel.Screen),
+                {
+                    onChoose(ViewPanel.Screen, it)
+                },
+                screen,
+            )
+            Pane(
+                ViewPanel.Full,
+                fullWidth,
+                slide.aspectRatio,
+                metrics,
+                sizes.compact(
+                    fullWidth,
+                ),
+                view.marked(ViewPanel.Full),
+                {
+                    onChoose(ViewPanel.Full, it)
+                },
+                full,
+            )
         }
     }
+}
+
+private fun fitPair(
+    screen: Dp,
+    full: Dp,
+    aspectRatio: Float,
+    limit: Dp,
+    smallest: Dp,
+    header: (Dp, Dp) -> Dp,
+): Pair<Dp, Dp> {
+    var fitted = screen to full
+    repeat(2) {
+        val needed = header(fitted.first, fitted.second)
+        val tallest = maxOf(screen, full) / aspectRatio
+        fitted =
+            if (tallest <= 0.dp || tallest + needed <= limit) {
+                screen to full
+            } else {
+                val scale = ((limit - needed) / tallest).coerceIn(0f, 1f)
+                (screen * scale).coerceAtLeast(smallest) to (full * scale).coerceAtLeast(smallest)
+            }
+    }
+    return fitted
 }
 
 @Composable
@@ -606,12 +657,13 @@ private fun Pane(
     width: Dp,
     aspectRatio: Float,
     metrics: LiveMetrics,
+    compact: Boolean,
     marked: PanelSize?,
     onChoose: (ViewMode) -> Unit,
     content: @Composable () -> Unit,
 ) {
     Column(Modifier.width(width)) {
-        PaneHeader(panel, metrics, marked, compact = width < COMPACT_PANE_BELOW, onChoose = onChoose)
+        PaneHeader(panel, metrics, marked, compact = compact, onChoose = onChoose)
         Spacer(Modifier.height(PANE_LABEL_GAP))
         SlideFrame(metrics, Modifier.size(width, width / aspectRatio)) { content() }
     }
