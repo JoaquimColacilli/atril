@@ -90,8 +90,8 @@ Correcciones desde el iPad real (10,2", 4:3, iPadOS 26): en 70/30 la pantalla se
 | Web: Safari 16.4, reductor del zoom y cálculo del layout (Vitest), pantalla nueva sin A−/A+, zoom en el ampliado | hecho |
 | Web: Playwright en cinco tamaños de iPad, 4:3 y 16:9, cada modo, notas cortas y largas, con y sin zoom, con capturas | hecho |
 | Android: zoom y layout de tablet (JUnit), tablet sin scroll, teléfono con scroll, sin "Letra −" ni "Letra +", Roborazzi de los modos en teléfono y tablet | hecho |
-| `/review` y arreglos de lo que corresponda | en curso |
-| Merge y release v0.4.0 (prerelease) | pendiente |
+| `/review` (13 hallazgos: 4 medios y 9 bajos) y arreglos de lo que correspondía; el resto queda en el PR | hecho |
+| Merge y release v0.4.0 (prerelease) | hecho |
 
 ## Alcance de v1
 
