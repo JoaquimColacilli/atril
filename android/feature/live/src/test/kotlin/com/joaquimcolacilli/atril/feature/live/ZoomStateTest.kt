@@ -62,7 +62,11 @@ class ZoomStateTest {
 
     @Test
     fun keepsTheLevelOnANewSlideAndGoesBackToTheTopCenter() {
-        val moved = ZoomState.None.times(2) { it.zoomIn() }.pan(PanDirection.Right).pan(PanDirection.Down)
+        val moved =
+            ZoomState.None
+                .times(2) { it.zoomIn() }
+                .pan(PanDirection.Right)
+                .pan(PanDirection.Down)
         val next = moved.slideChanged()
 
         assertEquals(moved.step, next.step)

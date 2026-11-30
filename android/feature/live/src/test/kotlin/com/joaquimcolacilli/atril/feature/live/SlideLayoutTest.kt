@@ -76,13 +76,23 @@ class SlideLayoutTest {
             }
             assertTrue("$case: entra todo", infoBottom(layout) <= case.height + 0.5f)
             assertTrue("$case: SIGUE de 120", layout.next.height >= NEXT_MIN - 0.5f)
-            assertTrue("$case: SIGUE con la proporción", abs(layout.next.width / layout.next.height - case.ratio) < 0.02f)
+            assertTrue(
+                "$case: SIGUE con la proporción",
+                abs(layout.next.width / layout.next.height - case.ratio) < 0.02f,
+            )
             assertTrue("$case: lugar para las notas", layout.notesBox.height >= NOTES_LABEL + NOTES_MIN - 0.5f)
             assertEquals("$case: notas bajo su panel", layout.panes[notesPanel].x, layout.notesBox.x)
             assertEquals("$case: contador bajo su panel", layout.panes[case.mode.info].x, layout.infoBox.x)
             val controls = LayoutSpec.controls(layout.controls)
             val used =
-                if (layout.beside) layout.next.width + PANE_GAP + controls.width else max(layout.next.width, controls.width)
+                if (layout.beside) {
+                    layout.next.width + PANE_GAP + controls.width
+                } else {
+                    max(
+                        layout.next.width,
+                        controls.width,
+                    )
+                }
             assertTrue("$case: SIGUE y el zoom entran a lo ancho", used <= layout.infoBox.width + 0.5f)
             assertTrue("$case: la tablet no necesita scroll", layout.fits)
         }
