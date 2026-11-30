@@ -11,7 +11,7 @@ namespace Atril.Fakes;
 
 public sealed record DemoSlide(int Index, string File, bool Hidden, int Clicks, string Notes);
 
-public sealed record DemoFile(string Title, bool Loop, IReadOnlyList<DemoSlide> Slides);
+public sealed record DemoFile(string Title, bool Loop, IReadOnlyList<DemoSlide> Slides, double? AspectRatio = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(DemoFile))]
@@ -19,7 +19,7 @@ public sealed partial class DemoJsonContext : JsonSerializerContext;
 
 public sealed class DemoPresentationSource : IPresentationSource, IDisposable
 {
-    private const double AspectRatio = 1.7778;
+    private const double DefaultAspectRatio = 1.7778;
 
     private readonly StateStore _state;
     private readonly TimeProvider _time;
@@ -237,7 +237,7 @@ public sealed class DemoPresentationSource : IPresentationSource, IDisposable
     }
 
     private PresentationInfo Presentation() =>
-        new(PresentationId, _file.Title, _file.Slides.Count, AspectRatio, _file.Slides.Count);
+        new(PresentationId, _file.Title, _file.Slides.Count, _file.AspectRatio ?? DefaultAspectRatio, _file.Slides.Count);
 
     private ShowState Show(ShowStatus status)
     {

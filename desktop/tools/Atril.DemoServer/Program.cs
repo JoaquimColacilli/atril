@@ -32,7 +32,7 @@ var devices = new JsonDeviceRegistry(Path.Combine(dataDirectory, "devices.json")
 var pairing = options.PairingCode is { } fixedCode ? PairingCodeIssuer.Fixed(fixedCode, time) : new PairingCodeIssuer(time);
 var code = pairing.Current ?? pairing.Issue();
 var live = new LiveCaptures();
-using var demo = new DemoPresentationSource(state, time, live);
+using var demo = new DemoPresentationSource(state, time, live, options.Demo);
 using var connections = new ConnectionTracker(devices);
 await using var app = AtrilServer.Create(
     new AtrilServerServices(state, devices, pairing, demo, connections, time, live),
