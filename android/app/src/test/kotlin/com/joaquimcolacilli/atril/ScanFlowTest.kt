@@ -14,7 +14,9 @@ import com.joaquimcolacilli.atril.feature.connect.PlayServicesQrScanner
 import com.joaquimcolacilli.atril.feature.connect.QrScan
 import com.joaquimcolacilli.atril.feature.connect.QrScanner
 import com.joaquimcolacilli.atril.feature.connect.QrScanners
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -22,6 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -84,6 +87,23 @@ class ScanFlowTest {
         scan { throw IllegalStateException("boom") }
 
         compose.waitUntilExactlyOneExists(hasText(FAILED, substring = true), TIMEOUT_MILLIS)
+    }
+
+    @Test
+    fun aSecondTapWhileTheScannerIsOpenDoesNotOpenAnother() {
+        val opened = AtomicInteger()
+        val release = CompletableDeferred<QrScan>()
+        scan {
+            opened.incrementAndGet()
+            release.await()
+        }
+        compose.onNodeWithText("Escanear el código QR").performClick()
+        compose.waitForIdle()
+        release.complete(QrScan.Cancelled)
+        compose.waitForIdle()
+
+        assertEquals(1, opened.get())
+        compose.onNodeWithText(FAILED, substring = true).assertDoesNotExist()
     }
 
     @Test

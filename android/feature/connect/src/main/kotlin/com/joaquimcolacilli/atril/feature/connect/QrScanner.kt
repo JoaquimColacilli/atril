@@ -80,7 +80,7 @@ private suspend fun <T> Task<T>.awaitResult(): T =
     suspendCancellableCoroutine { continuation ->
         addOnSuccessListener { value -> continuation.resume(value) }
         addOnFailureListener { error -> continuation.resumeWithException(error) }
-        addOnCanceledListener { continuation.cancel() }
+        addOnCanceledListener { continuation.resumeWithException(IllegalStateException("Task was canceled")) }
     }
 
 private fun scannerOptions(): GmsBarcodeScannerOptions =

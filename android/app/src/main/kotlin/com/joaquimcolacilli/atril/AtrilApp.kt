@@ -113,6 +113,7 @@ fun AtrilApp(
     var welcomeMessage by rememberSaveable { mutableStateOf<WelcomeMessage?>(null) }
     var replaceWith by rememberSaveable { mutableStateOf<String?>(null) }
     var scannerUnavailable by rememberSaveable { mutableStateOf(false) }
+    var scanning by remember { mutableStateOf(false) }
     val crashes = remember(context) { CrashLog.of(context) }
     var crashReport by remember { mutableStateOf(crashes.read()) }
 
@@ -199,6 +200,7 @@ fun AtrilApp(
     }
 
     fun startScan() {
+        if (scanning) return
         if (LocalNetworkAccess.isMissing(context)) {
             push(Screen.Permission(AfterPermission.Scan))
             return
@@ -209,16 +211,21 @@ fun AtrilApp(
             handleScan(QrScan.Unavailable)
             return
         }
+        scanning = true
         scope.launch {
-            val result =
-                try {
-                    current.scan()
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    QrScan.Failed(error)
-                }
-            handleScan(result)
+            try {
+                val result =
+                    try {
+                        current.scan()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        QrScan.Failed(error)
+                    }
+                handleScan(result)
+            } finally {
+                scanning = false
+            }
         }
     }
 
