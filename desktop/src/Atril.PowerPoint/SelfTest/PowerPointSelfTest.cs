@@ -55,6 +55,7 @@ public static class PowerPointSelfTest
     private const int AnimatedSlide = 3;
     private const int HiddenSlide = 5;
     private const int ExportWidth = 1600;
+    private const int BarInset = 2;
     private const int MeasuredRounds = 3;
     private const int CpuMeanBudget = 2;
     private const int CpuPeakBudget = 15;
@@ -343,6 +344,11 @@ public static class PowerPointSelfTest
     {
         const string Name = "Recorte de la captura a la diapositiva";
         var clock = Stopwatch.StartNew();
+        if (!double.IsFinite(aspectRatio) || aspectRatio <= 0)
+        {
+            return new SelfTestStep(Name, false, clock.ElapsedMilliseconds, "la presentación no informó su proporción");
+        }
+
         if (ScreenTargets.For(window) is not { } whole)
         {
             return new SelfTestStep(Name, false, clock.ElapsedMilliseconds, "no se pudo leer el rectángulo de la ventana del show");
@@ -376,13 +382,13 @@ public static class PowerPointSelfTest
         var bars = slide.Width < whole.Width
             ? new[]
             {
-                whole with { Width = slide.Left - whole.Left },
-                whole with { Left = slide.Left + slide.Width, Width = whole.Left + whole.Width - (slide.Left + slide.Width) },
+                whole with { Width = slide.Left - whole.Left - BarInset },
+                whole with { Left = slide.Left + slide.Width + BarInset, Width = whole.Left + whole.Width - (slide.Left + slide.Width) - BarInset },
             }
             : new[]
             {
-                whole with { Height = slide.Top - whole.Top },
-                whole with { Top = slide.Top + slide.Height, Height = whole.Top + whole.Height - (slide.Top + slide.Height) },
+                whole with { Height = slide.Top - whole.Top - BarInset },
+                whole with { Top = slide.Top + slide.Height + BarInset, Height = whole.Top + whole.Height - (slide.Top + slide.Height) - BarInset },
             };
         return bars.Where(bar => bar.Width > 0 && bar.Height > 0);
     }

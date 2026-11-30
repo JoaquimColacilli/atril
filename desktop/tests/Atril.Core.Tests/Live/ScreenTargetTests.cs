@@ -40,6 +40,25 @@ public sealed class ScreenTargetTests
     }
 
     [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(1360, 768)]
+    [InlineData(1920, 1082)]
+    public void ABarOfAPixelOrTwoIsNotABar(int width, int height)
+    {
+        var window = new ScreenTarget(1, 0, 0, width, height);
+
+        window.FitSlide(Widescreen).ShouldBe(window);
+    }
+
+    [Fact]
+    public void AnOddRemainderLeavesTheExtraPixelBelow()
+    {
+        var window = new ScreenTarget(1, 0, 0, 1680, 1050);
+
+        window.FitSlide(Widescreen).ShouldBe(new ScreenTarget(1, 0, 52, 1680, 945));
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(-1.5)]
     [InlineData(double.NaN)]
