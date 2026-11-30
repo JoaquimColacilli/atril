@@ -85,7 +85,7 @@ La app decide por el `type` del problema, nunca por su `title` o `detail`.
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-- Arriba, dos marcos del mismo tamaño, 50/50, siempre los dos aunque muestren lo mismo, para que nada se mueva. Ocupan como mucho el 55 % del alto (45 % con menos de 480 dp de alto) y se achican juntos si no entran.
+- Arriba, dos marcos, siempre los dos aunque muestren lo mismo. Por defecto van 50/50; cada uno tiene su selector de modo (ver "Modos de vista"). En 50/50 ocupan como mucho el 55 % del alto (45 % con menos de 480 dp de alto) y se achican juntos si no entran.
 - "EN PANTALLA" nunca muestra la exportación: sin captura queda el marco vacío con "Sin vista en vivo", porque la completa adelantaría contenido.
 - Entre capturas no hay parpadeo: la anterior queda hasta que la nueva está decodificada y cambia con el mismo fundido de 160 ms.
 - "Faltan N clics" solo aparece si la diapositiva tiene animaciones pendientes: avisa que el próximo clic no cambia de diapositiva. Con uno: "Falta 1 clic".
@@ -144,6 +144,58 @@ Tablet en vertical: como el teléfono. Teléfono en horizontal: como la tablet, 
 - `Ended` se mantiene hasta que empieza otro show o cambia la presentación.
 - La atenuación de `Ended` es la misma de `Reconnecting`: solo imágenes, nunca las notas.
 
+### Modos de vista
+
+Lo pidió el pastor, que lee desde COMPLETA y con el 50/50 tenía que hacer zoom. Cada panel tiene arriba una fila de 44 pt (48 dp en Android): a la izquierda su etiqueta y a la derecha un control segmentado con "50/50", "70/30" y "Ampliar".
+
+```
+50/50 (por defecto, marcado en COMPLETA)
+│ EN PANTALLA  [50/50|70/30|⤢ Ampliar]     COMPLETA  [▓50/50▓|70/30|⤢ Ampliar] │
+│ ┌──────────────────────────────────┐     ┌──────────────────────────────────┐ │
+│ │ lo que se proyecta               │     │ la diapositiva completa          │ │
+│ └──────────────────────────────────┘     └──────────────────────────────────┘ │
+
+70/30 tocado en COMPLETA
+│ EN PANTALLA [50/50|70/30|⤢]   COMPLETA            [50/50|▓70/30▓|⤢ Ampliar] │
+│ ┌──────────────────┐          ┌──────────────────────────────────────────┐ │
+│ │ lo que se        │          │                                          │ │
+│ │ proyecta         │          │ la diapositiva completa, grande          │ │
+│ └──────────────────┘          │                                          │ │
+│                               └──────────────────────────────────────────┘ │
+
+Ampliado (desde cualquiera de los dos)
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 6 de 23 · Faltan 2 clics                    [50/50] [70/30] [▓ Salir ▓] │
+├──────────────────────────────────────────────────────────────────────────┤
+│       ┌──────────────────────────────────────────────────────────┐       │
+│       │       el panel elegido, entero en 16:9                   │       │
+│       └──────────────────────────────────────────────────────────┘       │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Un solo estado para los dos selectores:** panel (`screen` = EN PANTALLA, `full` = COMPLETA) y modo (50/50, 70/30 o ampliado). Por defecto, 50/50 marcado en COMPLETA.
+- **70/30** agranda el panel del selector que se tocó: desde EN PANTALLA queda 70/30; desde COMPLETA, 30/70.
+- **La marca** (fondo ámbar) aparece solo en el selector del panel que se tocó último; el otro queda discreto.
+- **El cambio de proporción se anima** en 200 ms con ease-out. Sin animación si el sistema pide reducir el movimiento (web) o con la escala de animaciones del sistema (Android). Lo de abajo se acomoda solo. En 70/30, en Android, el par puede ocupar hasta el 70 % del alto (60 % en pantallas bajas).
+- **Las imágenes** mantienen 16:9 y entran enteras. Cambiar de modo no las recarga.
+- **En paneles angostos,** "Ampliar" muestra solo el ícono. Si la etiqueta y el selector no entran en una fila, la etiqueta va arriba. El panel chico nunca es más angosto que su selector: en un teléfono vertical, el 70/30 queda cerca de 60/40.
+- **Ampliado:** el panel ocupa toda la pantalla menos la fila de arriba, que nunca se oculta.
+  - A la izquierda, "6 de 23 · Faltan 2 clics", o "Diapositiva oculta".
+  - A la derecha, "50/50", "70/30" y un "Salir" grande, en ámbar.
+  - "Salir" vuelve al modo que había antes; "50/50" y "70/30" salen directo a ese modo para ese panel.
+  - Ningún gesto entra ni sale: solo los botones.
+- **Los avisos se ven en todos los modos.** En el ampliado, "Reconectando…", "Conexión inestable", "En pausa", "PowerPoint no responde" y "desvinculado" van como chips en la fila de arriba. Negro, blanco y fin del show se ven dentro del panel.
+- **Se guardan el panel y el modo** (50/50 o 70/30): en `localStorage` en web y en DataStore en Android. El ampliado nunca se guarda: la app siempre arranca fuera de él.
+
+| Botón | Texto | Etiqueta para VoiceOver y TalkBack |
+|---|---|---|
+| Mitad | "50/50" | "Mitad y mitad" (con su estado: seleccionado o no) |
+| Agrandar | "70/30" | "Agrandar este panel" (con su estado) |
+| Ampliar | "Ampliar" con ícono de expandir, o solo el ícono | "Ampliar a toda la pantalla" |
+| Salir | "Salir" | "Salir de la vista ampliada" |
+
+Se llama "Ampliar" y no "Pantalla completa" para no confundirlo con el panel COMPLETA.
+
 ### iPad (cliente web)
 
 En vivo es la misma pantalla y los mismos estados de arriba, en las dos orientaciones, con "iPad" en lugar de "tablet" en los textos. Cambia lo de alrededor:
@@ -177,6 +229,7 @@ flowchart LR
 - Sin escáner y sin "Buscar la notebook": el QR lo lee la Cámara del iPad.
 - En la lista de dispositivos de la notebook figura como "iPad" o, desde otro navegador, "Navegador".
 - A− y A+ junto a NOTAS (de 18 a 56 px, de a 4, arranca en 28), guardado en el iPad.
+- Se actualiza solo: cuando reconecta, si la notebook tiene otra versión de Atril, la página se recarga (una vez por versión). La primera vez, para pasar de la 0.2.0 a la 0.3.0, hay que cerrar Atril en el iPad y abrirlo de nuevo.
 
 ### Interacción
 

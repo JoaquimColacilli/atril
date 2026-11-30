@@ -115,5 +115,6 @@ Ejemplos de cada estado en `protocol/v1/fixtures/state-*.json`.
 
 - `protocol` es entero y solo cambia con cambios incompatibles. Campos nuevos opcionales no suben la versión; el cliente ignora campos desconocidos (los schemas son estrictos para el host, no para el cliente).
 - `device.platform: "web"` y `forbidden-origin` (v0.2.0) no suben la versión: el cliente web lo sirve el mismo host, así que nunca habla con uno anterior.
+- Desde v0.3.0, cada vez que el cliente web reconecta compara `host.version` de `GET /v1/hello` con la versión de su build. Si difieren, recarga la página para tomar el cliente nuevo, como mucho una vez por versión en la misma sesión.
 - `show.current.screen` (v0.1.1) es opcional para el cliente: con un host anterior falta y vale `null`; una app anterior lo ignora. El host nuevo siempre lo manda.
 - `GET /v1/hello` informa `protocol` y `minProtocol` para que el cliente muestre "Actualizá Atril en la notebook" o "Actualizá la app" según corresponda.

@@ -122,12 +122,14 @@ El log del host registra, por cambio de diapositiva, los milisegundos entre el e
 - Robolectric en SDK 24, 26, 30, 34 y 37: emparejar por deep link y por código + IP contra un `MockWebServer`, ver un cambio de diapositiva, perder el stream y volver ("Reconectando…" y vuelta a "En vivo"), y desvincular.
 - Escáner (`ScanFlowTest`, Robolectric con un `QrScanner` falso en `QrScanners.factory`): un QR de Atril empareja; cancelar deja la bienvenida sin mensajes; módulo no disponible abre el ingreso manual con su mensaje; un error y una excepción muestran el suyo; un QR ajeno, "Este código QR no es de Atril."; un segundo toque con el escáner abierto no abre otro.
 - `CrashLog`: un error no atrapado se guarda y sigue al handler anterior; el arranque siguiente ofrece el informe y después lo olvida.
+- `ViewModesTest`: 50/50 marcado en COMPLETA por defecto; 70/30 agranda el panel tocado; la marca sigue al último selector; "Salir" vuelve al modo anterior; 50/50 y 70/30 salen directo del ampliado; abajo del ampliado queda el modo anterior; qué se guarda y cómo se lee. `SettingsStoreTest`: el panel y el tamaño se guardan en DataStore y se leen igual.
 
 ### Capturas (Roborazzi)
 
 | Eje | Valores |
 |---|---|
 | Estados | Conectando, Esperando PowerPoint, Esperando show, En vivo con clics pendientes, En vivo sin notas, notas largas, negro, blanco, en pausa, oculta, última, terminó, reconectando, imagen pendiente, incompatible; bienvenida, buscando, sin resultados, código, código incorrecto, demasiados intentos, permiso de red local |
+| Modos de vista | 50/50 (el de los estados de arriba), 70/30 desde EN PANTALLA y desde COMPLETA, ampliado de cada panel, en teléfono vertical y tablet horizontal; ampliado reconectando en tablet |
 | Dispositivos | Teléfono vertical 411×891 dp, teléfono horizontal 891×411 dp, tablet horizontal 1280×800 dp, tablet vertical 800×1280 dp |
 | Fuente | Escala 1,0 y 1,5; además 2,0 en "En vivo" en teléfono |
 | Tema | Normal; alto contraste en "En vivo" teléfono y tablet |
@@ -140,6 +142,7 @@ En el MVP: los estados de "En vivo" (con clics pendientes, negro, oculta, últim
 
 - Una pulsación larga muestra los controles y se ocultan a los 4 s sin uso; un toque no hace nada.
 - A− y A+ respetan el rango y se guardan.
+- Modos de vista (Robolectric): solo el selector tocado último queda seleccionado; cada selector elige para su panel; en el ampliado, "Salir de la vista ampliada" se ve y sale.
 - Ningún gesto cambia de diapositiva.
 - El contador tiene `liveRegion` educada y se anuncia como "Diapositiva 6 de 23".
 - `enableAccessibilityChecks()` necesita API 34 en un dispositivo y no funciona en Robolectric. Sin emulador, los tests de UI verifican con aserciones propias que cada control mida al menos 48 dp y tenga etiqueta, y un test JVM verifica el contraste de los tokens.
@@ -165,11 +168,20 @@ Desde `web/`: `npm run lint`, `npm test`, `npm run build` y `npm run e2e` (neces
 - `HostClock`: sin muestras vale 0; ignora el primer snapshot de cada conexión y las horas ilegibles; mediana de las últimas 10.
 - Emparejamiento: sin respuesta, "offline" a los 10 s.
 - `isIpad`: iPad por user agent, iPadOS en modo escritorio por el toque, y ni Mac ni PC.
+- Modos de vista (`view.ts`): los mismos casos que `ViewModesTest` de Android.
+- Recarga por versión (`update.ts`): recarga si el host tiene otra versión, no si coincide, una sola vez por versión, nada sin versión; lectura de `host.version` de `/v1/hello`.
 - QR: código de 6 dígitos y solo nombres `.local`; salto al nombre si `/v1/health` responde, quedarse en la IP si no o si tarda más de 2,5 s, y no saltar si ya está ahí.
 
 ### Playwright (WebKit, iPad gen 7 horizontal y vertical)
 
-`playwright.config.ts` levanta el DemoServer (`--web dist`, código `123456`, puerto 47911; control en 47912). Un recorrido: "Seguir en Safari igual", código, Bloqueo automático, En vivo, clics pendientes, negro, blanco, una captura que no baja ("Sin vista en vivo" y vuelve sola), A+ y A− que sobreviven a recargar, reconexión (tecla `d` y `/v1/events` abortado), fin del show, desvincular; y otro con un código incorrecto. Las capturas de cada corrida van a `web/test-results/screenshots/` (en CI, el artifact `web-screenshots`). Las versionadas de `web/e2e/screenshots/` se actualizan a propósito con `$env:ATRIL_RECORD = '1'; npm run e2e` y se revisan a ojo; no se comparan píxel a píxel.
+`playwright.config.ts` levanta el DemoServer (`--web dist`, código `123456`, puerto 47911; control en 47912). Un recorrido: "Seguir en Safari igual", código, Bloqueo automático, En vivo, clics pendientes, negro, blanco, una captura que no baja ("Sin vista en vivo" y vuelve sola), A+ y A− que sobreviven a recargar, reconexión (tecla `d` y `/v1/events` abortado), fin del show, desvincular; y otro con un código incorrecto. Los modos de vista tienen su propio recorrido:
+- 50/50 marcado en COMPLETA;
+- 70/30 desde cada panel, comprobando que crece el panel tocado y que se mueve la marca;
+- el ampliado de cada panel tapa la pantalla y muestra "Salir" visible y de al menos 44×44;
+- "Salir" vuelve al modo anterior y "50/50" sale directo;
+- al recargar queda el modo guardado y nunca el ampliado.
+
+Otro test simula que la notebook tiene otra versión y comprueba que, al cortar el stream, la página se recarga sola. Las pruebas que reconectan devuelven en `/v1/hello` la versión del build, para que no recarguen. Las capturas de cada corrida van a `web/test-results/screenshots/` (en CI, el artifact `web-screenshots`). Las versionadas de `web/e2e/screenshots/` se actualizan a propósito con `$env:ATRIL_RECORD = '1'; npm run e2e` y se revisan a ojo; no se comparan píxel a píxel.
 
 ## Checklists manuales
 
@@ -228,4 +240,6 @@ El agente maneja el celular por `adb` (instalar, abrir, `input tap` sobre coorde
 8. A+ dos veces, cerrar Atril en el iPad (deslizar hacia arriba) y abrirlo: mismo tamaño de notas y sin pedir el código.
 9. Salir de Atril en la notebook desde la bandeja y abrirlo a los 20 s: el iPad muestra "Reconectando…" y vuelve solo. Bloquear el iPad un minuto y desbloquearlo: vuelve enseguida.
 10. 15 minutos de show sin tocar el iPad: la pantalla no se apaga.
-11. Si algo falla, una captura del iPad (botón de encendido + subir volumen, o + inicio) y el informe de "Diagnóstico…" de la notebook para el agente.
+11. En COMPLETA, tocar "70/30": COMPLETA se agranda. Tocar "Ampliar" y después "Salir": vuelve a 70/30. Cerrar Atril y abrirlo: sigue en 70/30.
+12. Actualizaciones: con Atril abierto en el iPad, instalar una versión nueva en la notebook. Cuando el iPad reconecta, se recarga solo. Desde la 0.2.0, la primera vez hay que cerrarlo y abrirlo.
+13. Si algo falla, una captura del iPad (botón de encendido + subir volumen, o + inicio) y el informe de "Diagnóstico…" de la notebook para el agente.
