@@ -39,7 +39,8 @@ flowchart LR
 
 - **Buscar la notebook** (hito 6; si no existe, el botón no aparece): en Android 17 abre el selector del sistema (no pide permisos). En versiones anteriores muestra la lista propia con las notebooks encontradas. Si en 8 s no aparece nada: "No la encuentro. Probá con el código QR."
 - **Permiso de red local** (solo Android 17, cuando la app habla con la notebook sin el selector: QR, dirección, o selector que falla): pantalla previa que explica por qué y después el diálogo del sistema ("Dispositivos cercanos").
-- **Escanear código QR**: escáner de Google (no pide permiso de cámara). Si no hay Google Play Services, se ofrece "Ingresar la dirección".
+- **Escanear código QR**: escáner de Google (no pide permiso de cámara). Antes de abrirlo la app comprueba el módulo y, si falta, pide la descarga. Cancelar no muestra nada; módulo ausente, error o QR ajeno muestran su mensaje y dejan a mano "Ingresar la dirección". Nunca se cierra la app.
+- **Después de un cierre inesperado**: al abrir, un aviso discreto abajo, "Atril se cerró por un error la última vez.", con "Copiar informe" (copia la traza para mandársela a Joaco) y "Cerrar".
 - **Ingresar la dirección**: dirección IP de la notebook y código.
 
 ### Textos de conexión
@@ -54,7 +55,8 @@ flowchart LR
 | Sin respuesta | "No pude llegar a la notebook. Fijate que la tablet y la notebook estén en la misma red Wi-Fi." |
 | Red que no es local (403) | "Esta red no es una red local. Conectá la tablet al Wi-Fi de la notebook." |
 | QR ajeno | "Este código QR no es de Atril." |
-| Escáner no disponible | "El lector de QR necesita internet la primera vez. Mientras tanto, usá Ingresar la dirección." |
+| Escáner no disponible | "El lector de QR no está disponible: necesita Google Play y, la primera vez, internet para descargarse. Mientras tanto, ingresá la dirección y el código." |
+| Escáner con error | "No se pudo abrir el lector de QR. Probá de nuevo o usá Ingresar la dirección." |
 | Antes del permiso | "Para hablar con la notebook, Android necesita el permiso Dispositivos cercanos." + "Continuar" |
 | Permiso negado | "Sin ese permiso la tablet no puede conectarse con la notebook." + "Probar de nuevo"; si quedó negado para siempre, "Abrir Ajustes de Android" |
 | Deep link con otra notebook vinculada | "¿Conectar con {notebook}? Esta tablet deja de estar vinculada con {anterior}." + "Conectar" / "Cancelar" |
@@ -141,6 +143,39 @@ Tablet en vertical: como el teléfono. Teléfono en horizontal: como la tablet, 
 
 - `Ended` se mantiene hasta que empieza otro show o cambia la presentación.
 - La atenuación de `Ended` es la misma de `Reconnecting`: solo imágenes, nunca las notas.
+
+### iPad (cliente web)
+
+En vivo es la misma pantalla y los mismos estados de arriba, en las dos orientaciones, con "iPad" en lugar de "tablet" en los textos. Cambia lo de alrededor:
+
+```mermaid
+flowchart LR
+    qr[QR con la Cámara] --> safari{¿Abierto desde el ícono?}
+    safari -->|no| install[Agregar a inicio]
+    install -->|Seguir en Safari igual| paired
+    safari -->|sí| paired{¿Vinculado?}
+    paired -->|no| code[Código de 6 dígitos]
+    code --> autolock[Bloqueo automático, la primera vez]
+    autolock --> live[En vivo]
+    paired -->|sí| live
+    live -->|tocar el nombre de la notebook| confirm[¿Desvincular?]
+    confirm --> code
+```
+
+| Pantalla o caso | Texto |
+|---|---|
+| Agregar a inicio | "Agregá Atril a la pantalla de inicio" / "Así se abre a pantalla completa, sin la barra de Safari, y queda conectado a la notebook." Pasos: "Tocá Compartir, el cuadrado con la flecha hacia arriba.", "Elegí "Agregar a inicio" y después "Agregar".", "Abrí Atril desde el ícono nuevo y escribí el código que muestra la notebook." Botón secundario: "Seguir en Safari igual" |
+| Código | "Conectá este iPad con la notebook" / "Escribí los 6 números que muestra la ventana "Conectar un dispositivo" de Atril en la notebook." Campo numérico "Código" (si llegó en el QR y seguimos en Safari, ya viene escrito) y "Conectar" |
+| Código incorrecto (401) | "Ese código no sirve. Revisá el de la notebook o tocá Renovar ahí." |
+| Demasiados intentos (429) | "Demasiados intentos. Esperá un minuto y probá de nuevo." |
+| Sin respuesta | "No pude llegar a la notebook. Fijate que esté prendida, con Atril abierto y en la misma red Wi-Fi." |
+| Bloqueo automático (la primera vez; si existe Wake Lock, además se usa) | "Que la pantalla no se apague" / "En el iPad: Ajustes → Pantalla y brillo → Bloqueo automático → Nunca. Después del culto lo podés volver a poner como estaba." + "Listo" |
+| Desvincular | Tocar el nombre de la notebook en la barra superior: "¿Desvincular este iPad de {notebook}?" |
+| Desvinculado desde la notebook | "Este iPad se desvinculó de {notebook}" + "Volver a conectar" |
+
+- El código se pide adentro de la app instalada: en iOS el ícono de inicio no comparte cookies con Safari.
+- Sin escáner y sin "Buscar la notebook": el QR lo lee la Cámara del iPad.
+- A− y A+ junto a NOTAS (de 18 a 56 px, de a 4, arranca en 28), guardado en el iPad.
 
 ### Interacción
 
@@ -255,6 +290,7 @@ El tamaño efectivo de las notas (ajuste propio × escala de fuente del sistema)
 └──────────────────────────────────────┘
 ```
 
+- Arriba del QR, un selector de dos opciones: "iPad o navegador" (la que viene elegida) y "App de Android". Con iPad el QR es la URL `http://…` y el texto dice "En el iPad, abrí la Cámara y apuntá a este código: se abre Atril en Safari. Seguí los pasos de la pantalla para agregarlo al inicio."; con Android, el `atril://pair` de siempre. El código y su vencimiento son los mismos.
 - Si la tablet no puede conectarse, el motivo reemplaza al QR, con su botón cuando hay algo para hacer ("Pedir permiso de nuevo").
 - Mientras faltan imágenes, en `warning`: "Faltan {n} imágenes: esperá antes de empezar la presentación".
 - Debajo de "{n} dispositivos vinculados", uno por línea: "{nombre} · Desvincular". Desvincular corta su conexión al instante y la tablet pasa a "Esta tablet se desvinculó de {notebook}".
