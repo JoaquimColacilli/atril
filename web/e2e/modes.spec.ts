@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Request, test } from '@playwright/test';
 import { BUILD_VERSION, control, pairInSafari, reportHostVersion, shot, widthRatio } from './support';
 
 test.beforeEach(async ({ page }) => {
@@ -20,6 +20,13 @@ test('switches between 50/50, 70/30 and the expanded view of each panel', async 
   await expect(full.locator('img')).toHaveCount(1);
   await expect(page.locator('.next img')).toHaveCount(1);
   await shot(page, 'modo-50-50');
+  const imageRequests: string[] = [];
+  const recordImages = (request: Request) => {
+    if (/\/v1\/(presentations|live)\//.test(request.url())) {
+      imageRequests.push(request.url());
+    }
+  };
+  page.on('request', recordImages);
 
   await large(screen).click();
   await expect.poll(() => widthRatio(screen, full)).toBeGreaterThan(1.8);
@@ -49,11 +56,15 @@ test('switches between 50/50, 70/30 and the expanded view of each panel', async 
   await expand(screen).click();
   await expect(exit).toBeVisible();
   await expect(screen.locator('img')).toHaveCount(1);
+  const screenCovers = await screen.boundingBox();
+  expect(viewport !== null && screenCovers !== null && screenCovers.width >= viewport.width - 1 && screenCovers.y + screenCovers.height >= viewport.height - 1).toBe(true);
   await shot(page, 'ampliado-en-pantalla');
   await page.locator('.expanded-bar').getByRole('button', { name: 'Mitad y mitad' }).click();
   await expect(exit).toHaveCount(0);
   await expect(even(screen)).toHaveAttribute('aria-pressed', 'true');
   await expect(even(full)).toHaveAttribute('aria-pressed', 'false');
+  page.off('request', recordImages);
+  expect(imageRequests).toEqual([]);
 
   await expand(screen).click();
   await expect(exit).toBeVisible();
@@ -75,4 +86,12 @@ test('reloads by itself when the notebook runs another version', async ({ page }
 
   await expect.poll(() => page.evaluate(() => (window as unknown as { beforeUpdate?: boolean }).beforeUpdate === true), { timeout: 20_000 }).toBe(false);
   await expect(page.getByText('EN PANTALLA')).toBeVisible();
+
+  await page.evaluate(() => {
+    (window as unknown as { beforeUpdate?: boolean }).beforeUpdate = true;
+  });
+  await control(page, 'd');
+  await page.waitForTimeout(5000);
+  await expect(page.getByText('EN PANTALLA')).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { beforeUpdate?: boolean }).beforeUpdate === true)).toBe(true);
 });
