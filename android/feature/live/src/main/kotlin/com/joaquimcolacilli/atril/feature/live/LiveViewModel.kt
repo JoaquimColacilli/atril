@@ -12,6 +12,7 @@ import com.joaquimcolacilli.atril.core.data.di.ApplicationScope
 import com.joaquimcolacilli.atril.core.designsystem.LiveMetrics
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -86,7 +87,9 @@ class LiveViewModel
             viewChosen = true
             viewState.value = next
             val layout = next.settled
-            applicationScope.launch { settingsStore.setView(layout.panel.stored, layout.size.stored) }
+            applicationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                settingsStore.setView(layout.panel.stored, layout.size.stored)
+            }
         }
 
         fun changeNotesSize(
