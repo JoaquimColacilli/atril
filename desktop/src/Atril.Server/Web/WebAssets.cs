@@ -27,6 +27,9 @@ internal static class WebAssets
     {
         ArgumentNullException.ThrowIfNull(context);
         var hashed = context.Context.Request.Path.StartsWithSegments("/assets", StringComparison.Ordinal);
-        context.Context.Response.Headers.CacheControl = hashed ? "public, max-age=31536000, immutable" : "no-cache";
+        var headers = context.Context.Response.Headers;
+        headers.CacheControl = hashed ? "public, max-age=31536000, immutable" : "no-cache";
+        headers.XContentTypeOptions = "nosniff";
+        headers.XFrameOptions = "DENY";
     }
 }

@@ -10,6 +10,20 @@ public sealed class WebClientTests
     private const string WebDevice = "4c7e2a91-0b3d-4f6a-9e21-7d5c8b3a1f60";
 
     [Fact]
+    public async Task TheWebClientCannotBeFramedOrSniffed()
+    {
+        await using var server = await ServerHarness.StartAsync();
+        using var client = server.Client();
+
+        using var response = await client.GetAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        response.Headers.TryGetValues("X-Content-Type-Options", out var sniffing).ShouldBeTrue();
+        sniffing.Single().ShouldBe("nosniff");
+        response.Headers.TryGetValues("X-Frame-Options", out var framing).ShouldBeTrue();
+        framing.Single().ShouldBe("DENY");
+    }
+
+    [Fact]
     public async Task TheWebClientIsServedWithoutTokenAndRevalidated()
     {
         await using var server = await ServerHarness.StartAsync();
