@@ -29,7 +29,7 @@ Leé completos, en este orden: este archivo, `CLAUDE.md`, `PLAN.md`, `docs/archi
 - **Sin comentarios en el código**: ni explicativos, ni `TODO`, ni encabezados. Lo que necesite explicación va en el PR o en un ADR. Si una herramienta o un template genera comentarios, se sacan antes de commitear.
 - Warnings como errores en las dos apps y en el cliente web (`eslint --max-warnings 0`). Suprimir uno exige explicarlo en el PR.
 - C#: nullable, file-scoped namespaces, `sealed` por defecto, records para DTOs, `TimeProvider` para todo lo que dependa del tiempo, logging estructurado con `LoggerMessage`, serialización con `JsonSerializerContext` (sin reflexión).
-- TypeScript: `strict`, `lib` ES2018 y nada que Safari 12 no tenga (`eslint-plugin-compat`); layouts con grid, sin `gap` de flex ni `aspect-ratio`.
+- TypeScript: `strict`, `lib` ES2022 y nada que Safari 16.4 no tenga (`eslint-plugin-compat`).
 - Kotlin: estilo oficial con ktlint vía Spotless, `kotlinx.serialization`, coroutines estructuradas (nada de `GlobalScope`), estado inmutable expuesto como `StateFlow`.
 - Dependencias: solo las de `docs/architecture.md`. Sumar una exige ADR.
 - Referencias entre proyectos y módulos: solo las de `docs/architecture.md` (en desktop las verifica un test).

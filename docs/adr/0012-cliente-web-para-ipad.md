@@ -4,6 +4,7 @@
 **Fecha:** 2026-11-29
 **Decide:** Joaco
 **Actualiza:** ADR-0006 (la PWA descartada pasa a ser el cliente del iPad) y ADR-0008 (el token también viaja en una cookie)
+**Actualizada por:** ADR-0013 (Safari 16.4 como mínimo y sin A−/A+)
 
 ## Contexto
 La tablet del pastor es un iPad, no un Android. No hay Mac ni equipo Apple para compilar, firmar o probar una app nativa, y la versión de iPadOS es desconocida. La app de Android sigue: la usa Joaco.
