@@ -1,14 +1,29 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { probe } from '../api';
+import { fetchHostVersion, probe } from '../api';
 import { HostClock } from '../clock';
-import { type Connection, formatElapsed, LiveReducer, reconnectNotice, type SlidesView, type View } from '../live';
-import { NOTES_STEP, notesSize, saveNotesSize } from '../storage';
+import { type Connection, formatElapsed, LiveReducer, reconnectNotice, type ReconnectNotice, type SlidesView, type View } from '../live';
+import { markReloadedFor, NOTES_STEP, notesSize, reloadedFor, saveNotesSize, saveViewLayout, viewLayout } from '../storage';
 import { LiveStream } from '../stream';
 import { text } from '../strings';
+import { shouldReload } from '../update';
+import { choose, exitExpanded, fromLayout, marked, type Mode, type Panel, settled, type Size, type ViewState, weights } from '../view';
 import { Glyph, Message, SwapImage, useNow } from './common';
+import { ExpandedBar, PaneHeader, useViewportWidth } from './ViewModes';
 
 const NOT_FOUND_AFTER = 15000;
+const MARGIN = 24;
+const PANE_GAP = 12;
+const COMPACT_BELOW = 360;
+
+function checkForUpdate(): void {
+  void fetchHostVersion().then((version) => {
+    if (version !== null && shouldReload(__APP_VERSION__, version, reloadedFor())) {
+      markReloadedFor(version);
+      window.location.reload();
+    }
+  });
+}
 
 const clockFormat = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
 
@@ -19,6 +34,8 @@ export function Live({ onUnpaired, onUnpair }: { onUnpaired: (host: string) => v
   const [connection, setConnection] = useState<Connection>('connecting');
   const [offset, setOffset] = useState(0);
   const [notes, setNotes] = useState(notesSize());
+  const [layout, setLayout] = useState<ViewState>(() => fromLayout(viewLayout()));
+  const connections = useRef(0);
   const host = useRef('');
   const current = useRef<Connection>('connecting');
   const reconnectingSince = useRef(0);
@@ -30,6 +47,12 @@ export function Live({ onUnpaired, onUnpair }: { onUnpaired: (host: string) => v
       open: () => new EventSource('/v1/events'),
       probe,
       onState: (snapshot, firstOfConnection) => {
+        if (firstOfConnection) {
+          if (connections.current > 0) {
+            checkForUpdate();
+          }
+          connections.current += 1;
+        }
         host.current = snapshot.host.name;
         clock.observe(snapshot.hostTime, Date.now(), firstOfConnection);
         setOffset(clock.offset());
@@ -62,6 +85,12 @@ export function Live({ onUnpaired, onUnpair }: { onUnpaired: (host: string) => v
   useWakeLock();
 
   const changeNotes = (steps: number) => setNotes(saveNotesSize(notes + steps * NOTES_STEP));
+  const applyLayout = (next: ViewState) => {
+    setLayout(next);
+    saveViewLayout(settled(next));
+  };
+  const chooseView = (panel: Panel, mode: Mode) => applyLayout(choose(layout, panel, mode));
+  const leaveExpanded = () => applyLayout(exitExpanded(layout));
   const unpair = () => {
     if (window.confirm(text.unpairConfirm(host.current))) {
       onUnpair();
@@ -80,16 +109,16 @@ export function Live({ onUnpaired, onUnpair }: { onUnpaired: (host: string) => v
   const bar = <TopBar host={view.hostName} connection={connection} notice={notice} startedAt={view.kind === 'slides' ? view.startedAt : null} offset={offset} now={now} onHost={unpair} />;
   if (view.kind === 'waiting') {
     return (
-      <div class="live">
+      <div class="live-screen">
         {bar}
         <Message title={view.reason === 'powerPoint' ? text.waitingPowerPoint : text.waitingShow} body={view.title ?? undefined} top={<Glyph />} />
       </div>
     );
   }
   return (
-    <div class="live">
+    <div class="live-screen">
       {bar}
-      <Slides view={view} connection={connection} notes={notes} onNotes={changeNotes} />
+      <Slides view={view} connection={connection} notes={notes} onNotes={changeNotes} layout={layout} notice={notice} onChoose={chooseView} onExit={leaveExpanded} />
     </div>
   );
 }
@@ -108,8 +137,10 @@ function TopBar(props: { host: string; connection: Connection; notice: ReturnTyp
   return (
     <header class="bar">
       <button class="host" onClick={props.onHost} aria-label={text.hostLabel(props.host)}>
-        <span class={`dot ${tone}`} />
-        <span class="host-name">{props.host}</span>
+        <span class="host-inner">
+          <span class={`dot ${tone}`} />
+          <span class="host-name">{props.host}</span>
+        </span>
       </button>
       <span class="clock">{clockFormat.format(new Date(props.now))}</span>
       <span class="timer" aria-label={text.timerLabel}>
@@ -119,16 +150,32 @@ function TopBar(props: { host: string; connection: Connection; notice: ReturnTyp
   );
 }
 
-function Slides({ view, connection, notes, onNotes }: { view: SlidesView; connection: Connection; notes: number; onNotes: (steps: number) => void }) {
+interface SlidesProps {
+  view: SlidesView;
+  connection: Connection;
+  notes: number;
+  onNotes: (steps: number) => void;
+  layout: ViewState;
+  notice: ReconnectNotice;
+  onChoose: (panel: Panel, mode: Mode) => void;
+  onExit: () => void;
+}
+
+function Slides({ view, connection, notes, onNotes, layout, notice, onChoose, onExit }: SlidesProps) {
   const dim = view.ended !== null || connection === 'reconnecting';
   const padding = { paddingBottom: `${100 / view.aspectRatio}%` };
+  const viewport = useViewportWidth();
+  const shares = weights(layout);
+  const available = viewport - 2 * MARGIN - PANE_GAP;
+  const compact = (panel: Panel) => (available * shares[panel]) / (shares.screen + shares.full) < COMPACT_BELOW;
+  const expanded = layout.mode === 'expanded' ? layout.panel : null;
   return (
     <section class="slides">
       <div class="pair-row">
-        <Pane label={text.onScreen} padding={padding}>
+        <Pane label={text.onScreen} name={text.onScreenName} padding={padding} weight={shares.screen} expanded={expanded === 'screen'} compact={compact('screen')} marked={marked(layout, 'screen')} onChoose={(mode) => onChoose('screen', mode)}>
           <LiveContent view={view} dim={dim} />
         </Pane>
-        <Pane label={text.full} padding={padding}>
+        <Pane label={text.full} name={text.fullName} padding={padding} weight={shares.full} expanded={expanded === 'full'} compact={compact('full')} marked={marked(layout, 'full')} onChoose={(mode) => onChoose('full', mode)}>
           {view.image ? <SwapImage src={view.image} dim={dim} fallback={<Pending index={view.index} />} /> : <Pending index={view.index} />}
         </Pane>
       </div>
@@ -137,15 +184,28 @@ function Slides({ view, connection, notes, onNotes }: { view: SlidesView; connec
         <Next view={view} padding={padding} />
         <Notes view={view} size={notes} onNotes={onNotes} />
       </div>
+      {expanded !== null ? <ExpandedBar view={view} connection={connection} notice={notice} onChoose={(mode) => onChoose(expanded, mode)} onExit={onExit} /> : null}
     </section>
   );
 }
 
-function Pane({ label, padding, children }: { label: string; padding: { paddingBottom: string }; children: ComponentChildren }) {
+interface PaneProps {
+  label: string;
+  name: string;
+  padding: { paddingBottom: string };
+  weight: number;
+  expanded: boolean;
+  compact: boolean;
+  marked: Size | null;
+  onChoose: (mode: Mode) => void;
+  children: ComponentChildren;
+}
+
+function Pane({ label, name, padding, weight, expanded, compact, marked, onChoose, children }: PaneProps) {
   return (
-    <div class="pane">
-      <div class="label">{label}</div>
-      <div class="frame" style={padding}>
+    <div class={`pane${expanded ? ' expanded' : ''}`} style={{ flexGrow: String(weight) }}>
+      <PaneHeader label={label} name={name} marked={marked} compact={compact} onChoose={onChoose} />
+      <div class="frame" style={expanded ? undefined : padding}>
         <div class="frame-content">{children}</div>
       </div>
     </div>

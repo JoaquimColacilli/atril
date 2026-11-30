@@ -1,4 +1,5 @@
 import type { ProbeResult } from './stream';
+import { hostVersion } from './update';
 
 export type PairResult = 'paired' | 'invalidCode' | 'tooManyAttempts' | 'offline';
 
@@ -58,6 +59,14 @@ export function probe(): Promise<ProbeResult> {
     (): ProbeResult => 'offline',
   );
   return within(request, PROBE_TIMEOUT, 'offline');
+}
+
+export function fetchHostVersion(): Promise<string | null> {
+  const request = fetch('/v1/hello', { credentials: 'same-origin', cache: 'no-store' }).then(
+    (response) => (response.ok ? response.json().then(hostVersion, () => null) : null),
+    () => null,
+  );
+  return within(request, PROBE_TIMEOUT, null);
 }
 
 export async function unpair(): Promise<void> {

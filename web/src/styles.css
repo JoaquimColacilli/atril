@@ -43,6 +43,7 @@
   --danger: #f87171;
   --margin: 24px;
   --radius: 16px;
+  --expanded-bar: 76px;
 }
 
 html,
@@ -208,7 +209,7 @@ h1 {
   line-height: 1.4;
 }
 
-.live {
+.live-screen {
   box-sizing: border-box;
   height: 100%;
   display: grid;
@@ -216,7 +217,7 @@ h1 {
   padding: 0 calc(env(safe-area-inset-right) + var(--margin)) calc(env(safe-area-inset-bottom) + var(--margin)) calc(env(safe-area-inset-left) + var(--margin));
 }
 
-.live .message {
+.live-screen .message {
   padding: 0;
 }
 
@@ -250,17 +251,20 @@ h1 {
   white-space: nowrap;
 }
 
+.host-inner {
+  display: flex;
+  align-items: center;
+}
+
 .host .dot {
+  flex-shrink: 0;
   margin-right: 10px;
-  vertical-align: middle;
 }
 
 .host-name {
-  display: inline-block;
-  max-width: calc(100% - 22px);
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  vertical-align: middle;
 }
 
 .clock {
@@ -283,14 +287,187 @@ h1 {
 }
 
 .pair-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-column-gap: 12px;
-  column-gap: 12px;
+  display: flex;
+  align-items: flex-start;
 }
 
-.pane .label {
+.pane {
+  flex: 1 1 0;
+  min-width: 152px;
+  -webkit-transition: flex-grow 200ms ease-out;
+  transition: flex-grow 200ms ease-out;
+}
+
+.pane + .pane {
+  margin-left: 12px;
+}
+
+.pane-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: 44px;
   margin-bottom: 6px;
+}
+
+.pane-label {
+  margin-right: 8px;
+  white-space: nowrap;
+}
+
+.modes {
+  display: flex;
+  margin-left: auto;
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.mode {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mode + .mode {
+  border-left: 1px solid var(--outline);
+}
+
+.mode.active {
+  background: var(--brand);
+  color: #1a1203;
+}
+
+.compact .mode {
+  padding: 0 8px;
+  font-size: 14px;
+}
+
+.mode-icon {
+  flex-shrink: 0;
+}
+
+.mode-text {
+  margin-left: 6px;
+}
+
+.expanded-bar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: calc(var(--expanded-bar) + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) calc(env(safe-area-inset-right) + 16px) 0 calc(env(safe-area-inset-left) + 16px);
+  background: var(--background);
+  border-bottom: 1px solid var(--outline);
+}
+
+.expanded-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.expanded-status .chip {
+  margin-left: 12px;
+}
+
+.expanded-count {
+  font-size: 24px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.expanded-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: 16px;
+}
+
+.expanded-actions button + button {
+  margin-left: 10px;
+}
+
+.bar-mode {
+  min-width: 72px;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.exit-button {
+  min-width: 132px;
+  min-height: 56px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--brand);
+  color: #1a1203;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.pane.expanded {
+  position: fixed;
+  top: calc(var(--expanded-bar) + env(safe-area-inset-top));
+  right: env(safe-area-inset-right);
+  bottom: env(safe-area-inset-bottom);
+  left: env(safe-area-inset-left);
+  z-index: 2;
+  min-width: 0;
+  margin: 0;
+  background: var(--background);
+}
+
+.pane.expanded .pane-head {
+  display: none;
+}
+
+.pane.expanded .frame {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: var(--background);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pane {
+    -webkit-transition: none;
+    transition: none;
+  }
+
+  .swap-image.fade {
+    -webkit-animation: none;
+    animation: none;
+  }
 }
 
 .frame {
