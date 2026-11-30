@@ -10,10 +10,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.joaquimcolacilli.atril.core.data.LiveSettings
 import com.joaquimcolacilli.atril.core.data.PairedHost
@@ -259,6 +262,41 @@ class LiveScreenshotTest {
         assertEquals(1, exits)
     }
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun largeFullPhoneLargeFont() {
+        RuntimeEnvironment.setFontScale(LARGE_FONT_SCALE)
+        capture(live("state-running.json"), view = ViewState.Default.choose(ViewPanel.Full, ViewMode.Large))
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun expandedFullPhoneLargeFont() {
+        RuntimeEnvironment.setFontScale(LARGE_FONT_SCALE)
+        capture(live("state-running.json"), view = ViewState.Default.choose(ViewPanel.Full, ViewMode.Expanded))
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun aLongPressShowsTheControlsOutsideTheExpandedView() {
+        show(live("state-running.json"), ViewState.Default)
+
+        compose.onRoot().performTouchInput { longClick(center, durationMillis = LONG_PRESS_MILLIS) }
+
+        compose.onNodeWithText("Ajustes").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun aLongPressOnTheExpandedViewKeepsSalirVisible() {
+        show(live("state-running.json"), ViewState.Default.choose(ViewPanel.Full, ViewMode.Expanded))
+
+        compose.onRoot().performTouchInput { longClick(center, durationMillis = LONG_PRESS_MILLIS) }
+
+        compose.onNodeWithText("Ajustes").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Salir de la vista ampliada").assertIsDisplayed()
+    }
+
     private fun show(
         state: LiveUiState,
         view: ViewState,
@@ -297,6 +335,7 @@ class LiveScreenshotTest {
         const val TABLET = "es-rAR-w1280dp-h800dp-land-mdpi"
         const val PHONE_LANDSCAPE = "es-rAR-w891dp-h411dp-land-hdpi"
         const val LARGE_FONT_SCALE = 2f
+        const val LONG_PRESS_MILLIS = 2_000L
         const val NOW_MONOTONIC = 100_000L
         const val RECONNECTING_FOR_MILLIS = 5_000L
         const val WALL_NOW = 1_795_977_735_000L
