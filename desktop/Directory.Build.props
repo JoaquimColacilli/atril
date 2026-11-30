@@ -10,7 +10,7 @@
     <Deterministic>true</Deterministic>
     <NeutralLanguage>es</NeutralLanguage>
     <SatelliteResourceLanguages>es</SatelliteResourceLanguages>
-    <Version>0.1.0</Version>
+    <Version>0.3.0</Version>
     <Product>Atril</Product>
     <Company>Atril</Company>
     <Copyright>Atril</Copyright>
