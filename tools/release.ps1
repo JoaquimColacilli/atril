@@ -36,7 +36,7 @@ function Invoke-Checked([string]$Description, [scriptblock]$Command) {
 }
 
 if (-not $SkipPublish) {
-    if (git -C $root status --porcelain) { throw 'Hay cambios sin commitear: el release sale de un árbol limpio.' }
+    if (Invoke-Checked 'git status' { git -C $root status --porcelain }) { throw 'Hay cambios sin commitear: el release sale de un árbol limpio.' }
     Invoke-Checked 'git fetch' { git -C $root fetch --quiet origin main --tags }
     if ((git -C $root rev-parse HEAD) -ne (git -C $root rev-parse origin/main)) {
         throw 'El release sale de main actualizado: HEAD tiene que ser igual a origin/main.'
@@ -135,7 +135,7 @@ Falta probar en la iglesia con PowerPoint real: la checklist C de ``docs/testing
         if ($LASTEXITCODE -ne 0) {
             Invoke-Checked 'git tag' { git -C $root tag -a $tag -m "Atril $Version" }
         }
-        if (-not (git -C $root ls-remote --tags origin "refs/tags/$tag")) {
+        if (-not (Invoke-Checked 'git ls-remote' { git -C $root ls-remote --tags origin "refs/tags/$tag" })) {
             Invoke-Checked 'git push del tag' { git -C $root push origin $tag }
         }
         $assets = @($files | ForEach-Object { $_.FullName }) + $sumsFile
