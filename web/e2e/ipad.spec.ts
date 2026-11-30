@@ -1,15 +1,11 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { BUILD_VERSION, control, reportHostVersion, shot } from './support';
 
 test.beforeEach(async ({ page }) => {
   await reportHostVersion(page, BUILD_VERSION);
 });
 
-async function notesSize(page: Page): Promise<number> {
-  return page.locator('.notes-text').evaluate((element) => parseFloat(window.getComputedStyle(element).fontSize));
-}
-
-test('pairs, follows every state, reconnects, keeps the notes size and unpairs', async ({ page }) => {
+test('pairs, follows every state, reconnects and unpairs', async ({ page }) => {
   await page.goto('/?code=123456&name=no-existe.local');
   await expect(page.getByText('Agregá Atril a la pantalla de inicio')).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
@@ -26,7 +22,7 @@ test('pairs, follows every state, reconnects, keeps the notes size and unpairs',
   await expect(page.locator('.pane').first().locator('img')).toHaveCount(1);
   await shot(page, '3-en-vivo');
 
-  for (let press = 0; press < 12 && (await page.locator('.clicks').count()) === 0; press++) {
+  for (let press = 0; press < 12 && (await page.locator('.clicks').innerText()).trim() === ''; press++) {
     await control(page, 'n');
     await page.waitForTimeout(300);
   }
@@ -49,16 +45,6 @@ test('pairs, follows every state, reconnects, keeps the notes size and unpairs',
   await expect(page.locator('.pane').first().getByText('Sin vista en vivo')).toBeVisible();
   await page.unroute('**/v1/live/**');
   await expect(page.locator('.pane').first().locator('img')).toHaveCount(1, { timeout: 15_000 });
-
-  const before = await notesSize(page);
-  await page.getByRole('button', { name: 'Letra más grande' }).click();
-  await expect.poll(() => notesSize(page)).toBeGreaterThan(before);
-  const larger = await notesSize(page);
-  await page.reload();
-  await expect(page.locator('.notes-text')).toBeVisible();
-  expect(await notesSize(page)).toBe(larger);
-  await page.getByRole('button', { name: 'Letra más chica' }).click();
-  await expect.poll(() => notesSize(page)).toBe(before);
 
   await page.route('**/v1/events', (route) => route.abort());
   await control(page, 'd');

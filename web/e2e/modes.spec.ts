@@ -95,3 +95,48 @@ test('reloads by itself when the notebook runs another version', async ({ page }
   await expect(page.getByText('EN PANTALLA')).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { beforeUpdate?: boolean }).beforeUpdate === true)).toBe(true);
 });
+
+test('zooms the marked panel with buttons and keeps the level on a new slide', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await pairInSafari(page);
+  for (let press = 0; press < 12; press++) {
+    await control(page, 'p');
+  }
+  await expect(page.locator('.count')).toHaveText(/^Diapositiva 1 de \d+$/);
+  const screen = page.locator('.pane').nth(0);
+  const full = page.locator('.pane').nth(1);
+  const zoom = page.locator('.info .zoom');
+
+  await expect(zoom.getByText('1×')).toBeVisible();
+  await expect(zoom.getByRole('button', { name: 'Mover arriba' })).toHaveCount(0);
+  await zoom.getByRole('button', { name: 'Acercar' }).click();
+  await zoom.getByRole('button', { name: 'Acercar' }).click();
+  await expect(zoom.getByText('2×')).toBeVisible();
+  await expect(full.locator('.zoom-layer')).toHaveAttribute('style', /scale\(2\)/);
+  await expect(screen.locator('.zoom-layer')).toHaveAttribute('style', /scale\(1\)/);
+  await expect(zoom.getByRole('button', { name: 'Mover arriba' })).toBeVisible();
+
+  await zoom.getByRole('button', { name: 'Mover abajo' }).click();
+  await expect(full.locator('.zoom-layer')).toHaveAttribute('style', /translate\(-50%, -70%\) scale\(2\)/);
+  await shot(page, 'zoom-2x');
+
+  await control(page, 'n');
+  await expect(page.locator('.count')).toHaveText(/^Diapositiva 2 de \d+$/);
+  await expect(zoom.getByText('2×')).toBeVisible();
+  await expect(full.locator('.zoom-layer')).toHaveAttribute('style', /translate\(-50%(, 0%)?\) scale\(2\)/);
+
+  await zoom.getByRole('button', { name: 'Restablecer zoom' }).click();
+  await expect(zoom.getByText('1×')).toBeVisible();
+  await expect(zoom.getByRole('button', { name: 'Mover arriba' })).toHaveCount(0);
+
+  await full.getByRole('button', { name: 'Ampliar a toda la pantalla' }).click();
+  const inline = page.locator('.pane.expanded .zoom');
+  await inline.getByRole('button', { name: 'Acercar' }).click();
+  await expect(full.locator('.zoom-layer')).toHaveAttribute('style', /scale\(1\.5\)/);
+  await expect(inline.getByRole('button', { name: 'Mover a la derecha' })).toBeVisible();
+  await shot(page, 'ampliado-con-zoom');
+  await page.getByRole('button', { name: 'Salir de la vista ampliada' }).click();
+
+  await page.reload();
+  await expect(page.locator('.info .zoom').getByText('1×')).toBeVisible();
+});
