@@ -35,6 +35,15 @@
     <string name="live_label_notes">NOTAS</string>
     <string name="live_label_screen">EN PANTALLA</string>
     <string name="live_label_full">COMPLETA</string>
+    <string name="live_view_even">50/50</string>
+    <string name="live_view_large">70/30</string>
+    <string name="live_view_expand">Ampliar</string>
+    <string name="live_view_exit">Salir</string>
+    <string name="live_view_even_label">Mitad y mitad</string>
+    <string name="live_view_large_label">Agrandar este panel</string>
+    <string name="live_view_expand_label">Ampliar a toda la pantalla</string>
+    <string name="live_view_exit_label">Salir de la vista ampliada</string>
+    <string name="live_view_status">%1$s · %2$s</string>
     <string name="live_no_screen">Sin vista en vivo</string>
     <string name="live_unpair">Desvincular</string>
     <string name="live_elapsed">Tiempo de la presentación: %1$s</string>

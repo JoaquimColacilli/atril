@@ -2,6 +2,7 @@ package com.joaquimcolacilli.atril.feature.live
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,6 +40,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -56,6 +58,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -93,6 +96,8 @@ data class LiveActions(
     val onToggleNext: () -> Unit,
     val onToggleNotes: () -> Unit,
     val onUnpair: () -> Unit,
+    val onChooseView: (ViewPanel, ViewMode) -> Unit,
+    val onExitExpanded: () -> Unit,
 )
 
 @Immutable
@@ -110,6 +115,7 @@ fun LiveScreen(
     actions: LiveActions,
     modifier: Modifier = Modifier,
     controlsVisible: Boolean = false,
+    view: ViewState = ViewState.Default,
 ) {
     BoxWithConstraints(modifier.fillMaxSize().background(AtrilTheme.colors.background)) {
         val metrics =
@@ -205,7 +211,7 @@ fun LiveScreen(
 
             is LiveUiState.Slides -> {
                 LiveControls(metrics, settings, actions, controlsVisible) {
-                    Slides(state, settings, metrics, wide, short, actions)
+                    Slides(state, settings, metrics, wide, short, actions, view)
                 }
             }
         }
@@ -266,6 +272,7 @@ private fun Slides(
     wide: Boolean,
     short: Boolean,
     actions: LiveActions,
+    view: ViewState,
 ) {
     val slide = state.slide
     val notes = notesSize(metrics, settings.notesSizeSp)
@@ -276,42 +283,145 @@ private fun Slides(
     ) {
         LocalSlideImages.current.prefetch(state.source, upcoming.image)
     }
-    Column(Modifier.fillMaxSize().windowInsetsPadding(liveInsets())) {
-        TopBarRow(state.bar, metrics, actions.onReconnect)
-        BoxWithConstraints(
+    val dim = paneDim(slide, connection)
+    val screenBody = remember { movableContentOf { pane: PaneBody -> PaneContent(pane) } }
+    val fullBody = remember { movableContentOf { pane: PaneBody -> PaneContent(pane) } }
+    val screenPane = PaneBody(ViewPanel.Screen, slide, state.source, metrics, dim)
+    val fullPane = PaneBody(ViewPanel.Full, slide, state.source, metrics, dim)
+    val expanded = view.expandedPanel
+    val pairFraction by animateFloatAsState(
+        pairFraction(short, view.settled.size),
+        viewAnimation(),
+        label = "pairFraction",
+    )
+    Box(Modifier.fillMaxSize()) {
+        Column(
             Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(start = metrics.margin, end = metrics.margin, bottom = metrics.margin),
+                .fillMaxSize()
+                .windowInsetsPadding(liveInsets())
+                .then(if (expanded != null) Modifier.clearAndSetSemantics {} else Modifier),
         ) {
-            val pairHeight = maxHeight * if (short) SHORT_PAIR_FRACTION else PAIR_FRACTION
-            Column(Modifier.fillMaxSize()) {
-                SlidePair(slide, state.source, connection, metrics, pairHeight)
-                Spacer(Modifier.height(if (wide) 12.dp else 8.dp))
-                CounterRow(slide, connection, metrics, full = wide)
-                if (wide) {
-                    NextAndNotes(
-                        slide,
-                        state.source,
-                        settings,
-                        metrics,
-                        notes,
-                        notes.large || short,
-                        Modifier.weight(1f),
+            TopBarRow(state.bar, metrics, actions.onReconnect)
+            BoxWithConstraints(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(start = metrics.margin, end = metrics.margin, bottom = metrics.margin),
+            ) {
+                val pairHeight = maxHeight * pairFraction
+                Column(Modifier.fillMaxSize()) {
+                    SlidePair(
+                        slide = slide,
+                        metrics = metrics,
+                        limit = pairHeight,
+                        view = view,
+                        onChoose = actions.onChooseView,
+                        screen = { if (expanded != ViewPanel.Screen) screenBody(screenPane) },
+                        full = { if (expanded != ViewPanel.Full) fullBody(fullPane) },
                     )
-                } else {
-                    if (settings.showNext) {
-                        Spacer(Modifier.height(12.dp))
-                        NextRow(slide, state.source, metrics)
-                    }
-                    if (settings.showNotes) {
-                        Spacer(Modifier.height(16.dp))
-                        SectionLabel(R.string.live_label_notes, metrics)
-                        Spacer(Modifier.height(8.dp))
-                        Notes(slide, notes.size, Modifier.weight(1f), AtrilTheme.colors.background)
+                    Spacer(Modifier.height(if (wide) 12.dp else 8.dp))
+                    CounterRow(slide, connection, metrics, full = wide)
+                    if (wide) {
+                        NextAndNotes(
+                            slide,
+                            state.source,
+                            settings,
+                            metrics,
+                            notes,
+                            notes.large || short,
+                            Modifier.weight(1f),
+                        )
+                    } else {
+                        if (settings.showNext) {
+                            Spacer(Modifier.height(12.dp))
+                            NextRow(slide, state.source, metrics)
+                        }
+                        if (settings.showNotes) {
+                            Spacer(Modifier.height(16.dp))
+                            SectionLabel(R.string.live_label_notes, metrics)
+                            Spacer(Modifier.height(8.dp))
+                            Notes(slide, notes.size, Modifier.weight(1f), AtrilTheme.colors.background)
+                        }
                     }
                 }
             }
+        }
+        if (expanded != null) {
+            ExpandedView(
+                slide = slide,
+                notice = expandedNotice(state.bar),
+                metrics = metrics,
+                insets = liveInsets(),
+                onChoose = { mode -> actions.onChooseView(expanded, mode) },
+                onExit = actions.onExitExpanded,
+            ) {
+                if (expanded == ViewPanel.Screen) screenBody(screenPane) else fullBody(fullPane)
+            }
+        }
+    }
+}
+
+@Immutable
+private data class PaneBody(
+    val panel: ViewPanel,
+    val slide: SlideContent,
+    val source: SlideSource,
+    val metrics: LiveMetrics,
+    val dim: Float,
+)
+
+@Composable
+private fun PaneContent(pane: PaneBody) {
+    Box(Modifier.fillMaxSize()) {
+        when (pane.panel) {
+            ViewPanel.Screen -> LiveContent(pane.slide, pane.source, pane.metrics, pane.dim)
+            ViewPanel.Full -> FullContent(pane.slide, pane.source, pane.metrics, pane.dim)
+        }
+    }
+}
+
+private fun paneDim(
+    slide: SlideContent,
+    connection: Connection,
+): Float {
+    val disconnected =
+        (connection is Connection.Reconnecting && connection.notice != null) || connection == Connection.Unpaired
+    return if (slide.ended != null || disconnected) DISCONNECTED_DIM else 1f
+}
+
+private fun pairFraction(
+    short: Boolean,
+    size: PanelSize,
+): Float =
+    when {
+        size == PanelSize.Large && short -> SHORT_LARGE_PAIR_FRACTION
+        size == PanelSize.Large -> LARGE_PAIR_FRACTION
+        short -> SHORT_PAIR_FRACTION
+        else -> PAIR_FRACTION
+    }
+
+@Composable
+private fun expandedNotice(bar: TopBar): String? {
+    val connection = bar.connection
+    return when {
+        connection is Connection.Reconnecting && connection.notice == ReconnectNotice.Trying -> {
+            stringResource(R.string.live_reconnecting)
+        }
+
+        connection is Connection.Reconnecting && connection.notice == ReconnectNotice.StillTrying -> {
+            stringResource(R.string.live_reconnecting_long)
+        }
+
+        connection == Connection.Unpaired -> {
+            stringResource(R.string.live_unpaired, bar.hostName)
+        }
+
+        connection == Connection.Unstable -> {
+            stringResource(R.string.live_unstable)
+        }
+
+        else -> {
+            null
         }
     }
 }
@@ -450,44 +560,60 @@ private fun clockText(now: Long): String {
 @Composable
 private fun SlidePair(
     slide: SlideContent,
-    source: SlideSource,
-    connection: Connection,
     metrics: LiveMetrics,
     limit: Dp,
+    view: ViewState,
+    onChoose: (ViewPanel, ViewMode) -> Unit,
+    screen: @Composable () -> Unit,
+    full: @Composable () -> Unit,
 ) {
-    val disconnected =
-        (connection is Connection.Reconnecting && connection.notice != null) || connection == Connection.Unpaired
-    val dim = if (slide.ended != null || disconnected) DISCONNECTED_DIM else 1f
-    val labelSpace = with(LocalDensity.current) { metrics.label.fontSize.toDp() } * LABEL_LINE + PANE_LABEL_GAP
+    val target = view.weights()
+    val screenWeight by animateFloatAsState(target.screen, viewAnimation(), label = "screenWeight")
+    val fullWeight by animateFloatAsState(target.full, viewAnimation(), label = "fullWeight")
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        var width = (maxWidth - PANE_GAP) / 2
-        var height = width / slide.aspectRatio
-        if (height + labelSpace > limit) {
-            height = (limit - labelSpace).coerceAtLeast(0.dp)
-            width = height * slide.aspectRatio
+        val available = maxWidth - PANE_GAP
+        val smallest = minOf(MIN_PANE_WIDTH, available / 2)
+        var screenWidth =
+            (available * (screenWeight / (screenWeight + fullWeight))).coerceIn(
+                smallest,
+                available - smallest,
+            )
+        var fullWidth = available - screenWidth
+        val header = PANE_HEADER_MIN + PANE_LABEL_GAP
+        val tallest = maxOf(screenWidth, fullWidth) / slide.aspectRatio
+        if (tallest + header > limit && tallest > 0.dp) {
+            val scale = ((limit - header) / tallest).coerceIn(0f, 1f)
+            screenWidth = (screenWidth * scale).coerceAtLeast(smallest)
+            fullWidth = (fullWidth * scale).coerceAtLeast(smallest)
         }
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(PANE_GAP, Alignment.CenterHorizontally),
         ) {
-            Pane(R.string.live_label_screen, width, height, metrics) { LiveContent(slide, source, metrics, dim) }
-            Pane(R.string.live_label_full, width, height, metrics) { FullContent(slide, source, metrics, dim) }
+            Pane(ViewPanel.Screen, screenWidth, slide.aspectRatio, metrics, view.marked(ViewPanel.Screen), {
+                onChoose(ViewPanel.Screen, it)
+            }, screen)
+            Pane(ViewPanel.Full, fullWidth, slide.aspectRatio, metrics, view.marked(ViewPanel.Full), {
+                onChoose(ViewPanel.Full, it)
+            }, full)
         }
     }
 }
 
 @Composable
 private fun Pane(
-    label: Int,
+    panel: ViewPanel,
     width: Dp,
-    height: Dp,
+    aspectRatio: Float,
     metrics: LiveMetrics,
-    content: @Composable BoxScope.() -> Unit,
+    marked: PanelSize?,
+    onChoose: (ViewMode) -> Unit,
+    content: @Composable () -> Unit,
 ) {
     Column(Modifier.width(width)) {
-        SectionLabel(label, metrics)
+        PaneHeader(panel, metrics, marked, compact = width < COMPACT_PANE_BELOW, onChoose = onChoose)
         Spacer(Modifier.height(PANE_LABEL_GAP))
-        SlideFrame(metrics, Modifier.size(width, height), content)
+        SlideFrame(metrics, Modifier.size(width, width / aspectRatio)) { content() }
     }
 }
 
@@ -896,8 +1022,9 @@ private const val MEDIUM_MIN_DP = 600f
 private const val SHORT_MAX_DP = 480f
 private const val PAIR_FRACTION = 0.55f
 private const val SHORT_PAIR_FRACTION = 0.45f
+private const val LARGE_PAIR_FRACTION = 0.7f
+private const val SHORT_LARGE_PAIR_FRACTION = 0.6f
 private const val NEXT_FRACTION = 0.3f
-private const val LABEL_LINE = 1.5f
 private val PANE_GAP = 12.dp
 private val PANE_LABEL_GAP = 6.dp
 private const val LARGE_NOTES_SP = 32f
