@@ -12,6 +12,10 @@ if (-not $Output) {
     $Output = Join-Path $root 'artifacts'
 }
 
+if (-not (Test-Path (Join-Path $root 'web\dist\index.html'))) {
+    throw 'web\dist\index.html is missing: run npm run build in web or use tools\release.ps1'
+}
+
 $project = Join-Path $root 'desktop\src\Atril.App\Atril.App.csproj'
 $icon = Join-Path $root 'desktop\src\Atril.App\atril.ico'
 
