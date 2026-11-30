@@ -73,9 +73,13 @@ internal fun LiveControls(
     settings: LiveSettings,
     actions: LiveActions,
     initiallyVisible: Boolean,
+    enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     var visible by rememberSaveable { androidx.compose.runtime.mutableStateOf(initiallyVisible) }
+    LaunchedEffect(enabled) {
+        if (!enabled) visible = false
+    }
     var uses by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val accessibility = remember(context) { context.getSystemService(AccessibilityManager::class.java) }
@@ -107,17 +111,24 @@ internal fun LiveControls(
         Box(
             Modifier
                 .fillMaxSize()
-                .pointerInput(Unit) { detectTapGestures(onLongPress = { show() }) }
-                .semantics {
-                    onLongClick(label) {
-                        show()
-                        true
-                    }
-                },
+                .then(
+                    if (enabled) {
+                        Modifier
+                            .pointerInput(Unit) { detectTapGestures(onLongPress = { show() }) }
+                            .semantics {
+                                onLongClick(label) {
+                                    show()
+                                    true
+                                }
+                            }
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
             content()
             AnimatedVisibility(
-                visible = visible,
+                visible = visible && enabled,
                 enter = fadeIn(tween(STATE_FADE_MILLIS)),
                 exit = fadeOut(tween(STATE_FADE_MILLIS)),
                 modifier = Modifier.align(Alignment.TopCenter),

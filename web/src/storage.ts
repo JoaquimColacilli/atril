@@ -1,9 +1,13 @@
+import { DEFAULT_LAYOUT, type Layout, readLayout, writeLayout } from './view';
+
 const KEYS = {
   device: 'atril.device',
   host: 'atril.host',
   notes: 'atril.notes',
   autolock: 'atril.autolock',
   safari: 'atril.safari',
+  view: 'atril.view',
+  reloadedFor: 'atril.reloadedFor',
 } as const;
 
 export const NOTES_DEFAULT = 28;
@@ -87,4 +91,28 @@ export function safariChosen(): boolean {
 
 export function chooseSafari(): void {
   write(KEYS.safari, '1');
+}
+
+export function viewLayout(): Layout {
+  return readLayout(read(KEYS.view)) ?? DEFAULT_LAYOUT;
+}
+
+export function saveViewLayout(layout: Layout): void {
+  write(KEYS.view, writeLayout(layout));
+}
+
+export function reloadedFor(): string | null {
+  try {
+    return window.sessionStorage.getItem(KEYS.reloadedFor);
+  } catch {
+    return null;
+  }
+}
+
+export function markReloadedFor(version: string): void {
+  try {
+    window.sessionStorage.setItem(KEYS.reloadedFor, version);
+  } catch {
+    return;
+  }
 }

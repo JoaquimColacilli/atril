@@ -12,9 +12,12 @@ import com.joaquimcolacilli.atril.core.data.di.ApplicationScope
 import com.joaquimcolacilli.atril.core.designsystem.LiveMetrics
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -54,6 +57,40 @@ class LiveViewModel
                 SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
                 LiveSettings(notesSizeSp = null, showNext = true, showNotes = true),
             )
+
+        private val viewState = MutableStateFlow(ViewState.Default)
+        private var viewChosen = false
+        val view: StateFlow<ViewState> = viewState.asStateFlow()
+
+        init {
+            viewModelScope.launch {
+                val saved = settingsStore.settings.first()
+                if (!viewChosen) {
+                    viewState.value =
+                        ViewState.from(PanelLayout.read(saved.viewPanel, saved.viewSize) ?: PanelLayout.Default)
+                }
+            }
+        }
+
+        fun chooseView(
+            panel: ViewPanel,
+            mode: ViewMode,
+        ) {
+            applyView(viewState.value.choose(panel, mode))
+        }
+
+        fun exitExpanded() {
+            applyView(viewState.value.exitExpanded())
+        }
+
+        private fun applyView(next: ViewState) {
+            viewChosen = true
+            viewState.value = next
+            val layout = next.settled
+            applicationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                settingsStore.setView(layout.panel.stored, layout.size.stored)
+            }
+        }
 
         fun changeNotesSize(
             metrics: LiveMetrics,

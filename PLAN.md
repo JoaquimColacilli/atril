@@ -67,6 +67,19 @@ La tablet del pastor es un iPad: cliente web servido por el host (ADR-0012), má
 | Merge y release v0.2.0 (prerelease) | hecho |
 | Primera vez en el iPad del pastor (checklist D de testing.md) | Joaco |
 
+## v0.3.0 — Modos de vista
+
+Pedido del pastor, que lee desde COMPLETA y con el 50/50 tenía que hacer zoom. Cada panel tiene su selector con 50/50, 70/30 y Ampliar (ux.md, "Modos de vista"). Además, el iPad se actualiza solo al reconectar. Rama `feature/modos-de-vista`, un PR. Sin pruebas en dispositivos.
+
+| Paso | Estado |
+|---|---|
+| Web: reductor y recarga por versión (Vitest), selectores, 70/30 animado, ampliado con "Salir", guardado en `localStorage` y etiquetas de accesibilidad | hecho |
+| Web: Playwright WebKit con capturas de cada modo en el iPad horizontal y vertical, "Salir" y recarga por versión; arreglo del punto de estado ovalado | hecho |
+| Android: reductor (JUnit), DataStore, ViewModel, selectores, ampliado y Roborazzi de cada modo en teléfono y tablet | hecho |
+| `release.ps1`: los programas que escriben en stderr ya no cortan el script | hecho |
+| `/review` (16 hallazgos: 2 medios en Android, 14 bajos) y arreglos de lo que correspondía; el resto queda en el PR | hecho |
+| Merge y release v0.3.0 (prerelease) | hecho |
+
 ## Alcance de v1
 
 **Incluye**

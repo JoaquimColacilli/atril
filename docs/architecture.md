@@ -219,6 +219,7 @@ Las firmas exactas se toman de la documentación oficial al compilar contra API 
 
 ### Estado y ciclo de vida
 
+- Modos de vista: `ViewModes.kt` (reductor puro, igual al de web), `ViewModeControls.kt` (selector y ampliado) y `SettingsStore` (`view_panel` y `view_size` en DataStore). El estado vive en `LiveViewModel`, que arranca con lo guardado y guarda cada cambio salvo el ampliado. El contenido de cada panel es un `movableContentOf`, así pasa al ampliado y vuelve sin recargar la imagen. El ampliado tapa la pantalla normal, que no recibe toques ni queda en la accesibilidad; mientras dura, `LiveControls` no escucha la pulsación larga. Los anchos mínimos y el alto de los encabezados salen de medir los textos (`rememberPaneHeaderSizes`).
 - UDF: `SessionRepository` es una máquina de estados (`Idle → Resolving → Connecting → Live ⇄ Reconnecting`, y los terminales `Unauthorized` e `Incompatible`) que combina host vinculado, conectividad y stream. Cada ViewModel la mapea a un `UiState` sellado.
 - El flujo se comparte con `SharingStarted.WhileSubscribed(5_000)`: una rotación no reconecta; pasar a segundo plano sí corta el stream.
 - Reloj del host: offset = mediana de (`hostTime` − hora local de recepción) de los últimos 10 snapshots. El cronómetro usa `startedAt` corregido con ese offset.
@@ -240,9 +241,11 @@ Las firmas exactas se toman de la documentación oficial al compilar contra API 
 | `src/api.ts` | Emparejamiento (se rinde a los 10 s), prueba de estado y desvincular |
 | `src/device.ts` | Si es un iPad (también con iPadOS en modo escritorio), para registrarse como "iPad" o "Navegador" |
 | `src/qr.ts` | Lectura de `?code` y `?name`, y salto al nombre `.local` si resuelve |
-| `src/storage.ts` | `localStorage`: id del dispositivo, host vinculado, tamaño de las notas y pasos ya vistos |
+| `src/storage.ts` | `localStorage`: id del dispositivo, host vinculado, tamaño de las notas, modo de vista y pasos ya vistos; `sessionStorage`: la versión por la que ya recargó |
+| `src/view.ts` | Reductor de los modos de vista: panel y modo (50/50, 70/30, ampliado), con el modo anterior para "Salir", pesos de cada panel, marca y qué se guarda (ux.md) |
+| `src/update.ts` | Recarga cuando, al reconectar, `GET /v1/hello` trae otra versión del host que la del build (una vez por versión) |
 | `src/strings.ts` | Todos los textos de la UI |
-| `src/ui/` | `App` (qué pantalla va), `Install`, `Pair`, `Live` y piezas comunes |
+| `src/ui/` | `App` (qué pantalla va), `Install`, `Pair`, `Live`, `ViewModes` (selector de cada panel y barra del ampliado) y piezas comunes. Los paneles van en flex para animar `flex-grow` (Safari 12 no anima grid). El ampliado es el mismo panel con `position: fixed`, así no se recargan las imágenes; su barra va adentro del panel y la caja de la diapositiva se mide con `getBoundingClientRect`. Lo tapado lleva `aria-hidden` |
 | `src/styles.css`, `src/fonts/` | Tokens de ux.md, layouts con grid y Atkinson Hyperlegible Next en woff2 |
 | `public/` | Manifest e íconos (`apple-touch-icon` incluido) |
 | `tests/`, `e2e/` | Vitest y Playwright (testing.md) |

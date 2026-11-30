@@ -30,12 +30,13 @@ function New-KeystorePassword {
 }
 
 function Invoke-Checked([string]$Description, [scriptblock]$Command) {
+    $ErrorActionPreference = 'Continue'
     & $Command
     if ($LASTEXITCODE -ne 0) { throw "$Description falló (código $LASTEXITCODE)." }
 }
 
 if (-not $SkipPublish) {
-    if (git -C $root status --porcelain) { throw 'Hay cambios sin commitear: el release sale de un árbol limpio.' }
+    if (Invoke-Checked 'git status' { git -C $root status --porcelain }) { throw 'Hay cambios sin commitear: el release sale de un árbol limpio.' }
     Invoke-Checked 'git fetch' { git -C $root fetch --quiet origin main --tags }
     if ((git -C $root rev-parse HEAD) -ne (git -C $root rev-parse origin/main)) {
         throw 'El release sale de main actualizado: HEAD tiene que ser igual a origin/main.'
@@ -117,7 +118,7 @@ Atril ${Version}: la diapositiva actual, la siguiente y las notas de PowerPoint 
 
 **Notebook (Windows 10 u 11):** instalá ``Atril-$Version-win-x64-Setup.exe`` (o ``win-x86`` si Windows es de 32 bits); si ya tenés Atril, se instala encima. Si aparece "Windows protegió tu PC", tocá "Más información" y "Ejecutar de todas formas". Aceptá el aviso de Atril y el permiso de Windows para el firewall.
 
-**iPad (iOS 12 o superior):** en la notebook, "Conectar" y "iPad o navegador". Escaneá el código con la Cámara del iPad, abrilo en Safari y seguí los pasos: "Compartir", "Agregar a inicio" y el código de 6 dígitos.
+**iPad (iOS 12 o superior):** en la notebook, "Conectar" y "iPad o navegador". Escaneá el código con la Cámara del iPad, abrilo en Safari y seguí los pasos: "Compartir", "Agregar a inicio" y el código de 6 dígitos. Si el iPad ya tenía Atril, toma la versión nueva solo cuando se reconecta a la notebook (desde la 0.3.0; para pasar desde la 0.2.0, cerralo una vez desde la lista de apps abiertas y abrilo de nuevo).
 
 **Tablet o celular Android (Android 7 o superior):** instalá ``atril-$Version.apk`` encima de la versión anterior y permití instalar apps de esa fuente. En la notebook, "Conectar" y "App de Android".
 
@@ -134,7 +135,7 @@ Falta probar en la iglesia con PowerPoint real: la checklist C de ``docs/testing
         if ($LASTEXITCODE -ne 0) {
             Invoke-Checked 'git tag' { git -C $root tag -a $tag -m "Atril $Version" }
         }
-        if (-not (git -C $root ls-remote --tags origin "refs/tags/$tag")) {
+        if (-not (Invoke-Checked 'git ls-remote' { git -C $root ls-remote --tags origin "refs/tags/$tag" })) {
             Invoke-Checked 'git push del tag' { git -C $root push origin $tag }
         }
         $assets = @($files | ForEach-Object { $_.FullName }) + $sumsFile

@@ -39,6 +39,7 @@ fun LiveRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val view by viewModel.view.collectAsStateWithLifecycle()
     KeepScreenOn()
     Immersive()
     var exitArmed by remember { mutableStateOf(false) }
@@ -60,10 +61,12 @@ fun LiveRoute(
                 onToggleNext = viewModel::toggleNext,
                 onToggleNotes = viewModel::toggleNotes,
                 onUnpair = viewModel::unpair,
+                onChooseView = viewModel::chooseView,
+                onExitExpanded = viewModel::exitExpanded,
             )
         }
     Box(Modifier.fillMaxSize()) {
-        LiveScreen(state, settings, actions)
+        LiveScreen(state, settings, actions, view = view)
         if (exitArmed) {
             Text(
                 text = stringResource(R.string.live_back_again),
