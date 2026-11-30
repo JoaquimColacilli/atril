@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Atril</string>
+    <string name="crash_notice">Atril se cerró por un error la última vez.</string>
+    <string name="crash_copy">Copiar informe</string>
+    <string name="crash_dismiss">Cerrar</string>
 </resources>

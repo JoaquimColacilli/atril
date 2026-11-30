@@ -58,7 +58,7 @@ import com.joaquimcolacilli.atril.core.designsystem.Tone
 import com.joaquimcolacilli.atril.core.discovery.FoundHost
 import kotlinx.coroutines.delay
 
-enum class WelcomeMessage { ForeignQr, ScannerUnavailable }
+enum class WelcomeMessage { ForeignQr, ScannerUnavailable, ScannerFailed }
 
 @Composable
 fun WelcomeScreen(
@@ -84,12 +84,10 @@ fun WelcomeScreen(
     ) {
         if (message != null) {
             val text =
-                if (message ==
-                    WelcomeMessage.ForeignQr
-                ) {
-                    R.string.error_foreign_qr
-                } else {
-                    R.string.error_scanner_unavailable
+                when (message) {
+                    WelcomeMessage.ForeignQr -> R.string.error_foreign_qr
+                    WelcomeMessage.ScannerUnavailable -> R.string.error_scanner_unavailable
+                    WelcomeMessage.ScannerFailed -> R.string.error_scanner_failed
                 }
             InlineNotice(stringResource(text), Tone.Warning)
             Spacer(Modifier.height(12.dp))
@@ -107,6 +105,7 @@ fun AddressScreen(
     onBack: () -> Unit,
     autoFocus: Boolean = true,
     found: FoundHost? = null,
+    scannerUnavailable: Boolean = false,
 ) {
     val address = rememberTextFieldState(found?.let { "${it.address}:${it.port}" }.orEmpty())
     val code = rememberTextFieldState()
@@ -148,6 +147,10 @@ fun AddressScreen(
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(24.dp)) {
+            if (scannerUnavailable) {
+                InlineNotice(stringResource(R.string.error_scanner_unavailable), Tone.Warning)
+                Spacer(Modifier.height(16.dp))
+            }
             Text(
                 stringResource(if (found == null) R.string.connect_address_title else R.string.code_title),
                 style = MaterialTheme.typography.headlineMedium,

@@ -23,7 +23,8 @@
     <string name="error_incompatible">Actualizá Atril en la notebook</string>
     <string name="error_failed">No se pudo vincular. Probá de nuevo.</string>
     <string name="error_foreign_qr">Este código QR no es de Atril.</string>
-    <string name="error_scanner_unavailable">El lector de QR necesita internet la primera vez. Mientras tanto, usá Ingresar la dirección.</string>
+    <string name="error_scanner_unavailable">El lector de QR no está disponible: necesita Google Play y, la primera vez, internet para descargarse. Mientras tanto, ingresá la dirección y el código.</string>
+    <string name="error_scanner_failed">No se pudo abrir el lector de QR. Probá de nuevo o usá Ingresar la dirección.</string>
     <string name="permission_explain">Para hablar con la notebook, Android necesita el permiso Dispositivos cercanos.</string>
     <string name="permission_denied">Sin ese permiso la tablet no puede conectarse con la notebook.</string>
     <string name="action_continue">Continuar</string>
