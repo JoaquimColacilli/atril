@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 
 export function Glyph({ size = 64 }: { size?: number }) {
   return (
@@ -34,26 +34,59 @@ export function useNow(intervalMs: number): number {
 }
 
 const FADE_MS = 160;
+const RETRY_MS = [1000, 2000, 4000, 5000];
 
-export function SwapImage({ src, dim }: { src: string; dim?: boolean }) {
-  const [current, setCurrent] = useState<string | null>(null);
+interface Shown {
+  src: string;
+  url: string;
+}
+
+function attemptUrl(src: string, attempt: number): string {
+  return attempt === 0 ? src : `${src}${src.indexOf('?') === -1 ? '?' : '&'}retry=${attempt}`;
+}
+
+export function SwapImage({ src, dim, fallback }: { src: string; dim?: boolean; fallback: ComponentChildren }) {
+  const [current, setCurrent] = useState<Shown | null>(null);
   const [previous, setPrevious] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const shown = useRef<Shown | null>(null);
 
   useEffect(() => {
-    if (src === current) {
+    if (shown.current !== null && shown.current.src === src) {
+      setFailed(false);
       return undefined;
     }
     let active = true;
-    const loader = new Image();
-    loader.onload = () => {
-      if (active) {
-        setPrevious(current);
-        setCurrent(src);
-      }
+    let attempt = 0;
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    const load = () => {
+      const url = attemptUrl(src, attempt);
+      const loader = new Image();
+      loader.onload = () => {
+        if (!active) {
+          return;
+        }
+        setPrevious(shown.current !== null ? shown.current.url : null);
+        shown.current = { src, url };
+        setCurrent(shown.current);
+        setFailed(false);
+      };
+      loader.onerror = () => {
+        if (!active) {
+          return;
+        }
+        setFailed(true);
+        retry = setTimeout(load, RETRY_MS[Math.min(attempt, RETRY_MS.length - 1)]);
+        attempt += 1;
+      };
+      loader.src = url;
     };
-    loader.src = src;
+    load();
     return () => {
       active = false;
+      if (retry !== null) {
+        clearTimeout(retry);
+      }
     };
   }, [src]);
 
@@ -65,11 +98,14 @@ export function SwapImage({ src, dim }: { src: string; dim?: boolean }) {
     return () => clearTimeout(timer);
   }, [previous]);
 
+  if (failed) {
+    return <>{fallback}</>;
+  }
   const style = dim ? ' dim' : '';
   return (
     <div class="swap">
       {previous ? <img class={`swap-image${style}`} src={previous} alt="" /> : null}
-      {current ? <img key={current} class={`swap-image fade${style}`} src={current} alt="" /> : null}
+      {current ? <img key={current.url} class={`swap-image fade${style}`} src={current.url} alt="" /> : null}
     </div>
   );
 }

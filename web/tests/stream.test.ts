@@ -142,4 +142,57 @@ describe('LiveStream', () => {
 
     expect(connections).toEqual(['connecting']);
   });
+
+  it('tells which state is the first of its connection', async () => {
+    const firsts: boolean[] = [];
+    stream = new LiveStream({
+      open: () => {
+        const source = new FakeSource();
+        sources.push(source);
+        return source;
+      },
+      probe: () => Promise.resolve(probeResult),
+      onState: (_snapshot, first) => {
+        firsts.push(first);
+      },
+      onConnection: (connection) => connections.push(connection),
+      random: () => 0,
+    });
+    stream.start();
+    sources[0].emit('state', SNAPSHOT);
+    sources[0].emit('state', SNAPSHOT);
+    sources[0].fail();
+    await vi.advanceTimersByTimeAsync(BACKOFF_STEPS[0]);
+    sources[1].emit('state', SNAPSHOT);
+
+    expect(firsts).toEqual([true, false, true]);
+  });
+
+  it('drops a probe that a newer connection made stale', async () => {
+    let release: (result: ProbeResult) => void = () => undefined;
+    stream = new LiveStream({
+      open: () => {
+        const source = new FakeSource();
+        sources.push(source);
+        return source;
+      },
+      probe: () =>
+        new Promise<ProbeResult>((resolve) => {
+          release = resolve;
+        }),
+      onState: () => undefined,
+      onConnection: (connection) => connections.push(connection),
+      random: () => 0,
+    });
+    stream.start();
+    sources[0].emit('state', SNAPSHOT);
+    sources[0].fail();
+    stream.resume();
+    sources[1].emit('state', SNAPSHOT);
+    release('ok');
+    await vi.advanceTimersByTimeAsync(BACKOFF_STEPS[BACKOFF_STEPS.length - 1]);
+
+    expect(sources).toHaveLength(2);
+    expect(sources[1].closed).toBe(false);
+  });
 });

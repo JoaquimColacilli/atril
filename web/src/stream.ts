@@ -12,7 +12,7 @@ export type ProbeResult = 'ok' | 'unauthorized' | 'offline';
 export interface StreamOptions {
   open: () => SourceLike;
   probe: () => Promise<ProbeResult>;
-  onState: (snapshot: StateSnapshot) => void;
+  onState: (snapshot: StateSnapshot, firstOfConnection: boolean) => void;
   onConnection: (connection: Connection) => void;
   random?: () => number;
 }
@@ -32,6 +32,7 @@ export class LiveStream {
   private unstable: ReturnType<typeof setTimeout> | null = null;
   private dead: ReturnType<typeof setTimeout> | null = null;
   private attempt = 0;
+  private generation = 0;
   private everConnected = false;
   private running = false;
 
@@ -58,10 +59,12 @@ export class LiveStream {
   }
 
   private connect(): void {
+    this.generation += 1;
     this.clearRetry();
     this.closeSource();
     const source = this.options.open();
     this.source = source;
+    let first = true;
     this.armWatchdog();
     source.addEventListener('state', (event) => {
       if (this.source !== source) {
@@ -77,7 +80,8 @@ export class LiveStream {
       this.everConnected = true;
       this.armWatchdog();
       this.options.onConnection('live');
-      this.options.onState(snapshot);
+      this.options.onState(snapshot, first);
+      first = false;
     });
     source.addEventListener('ping', () => {
       if (this.source === source) {
@@ -97,10 +101,11 @@ export class LiveStream {
   private fail(): void {
     this.closeSource();
     this.clearWatchdog();
+    const generation = this.generation;
     this.options.onConnection(this.everConnected ? 'reconnecting' : 'connecting');
     this.options.probe().then(
       (result) => {
-        if (!this.running) {
+        if (!this.running || generation !== this.generation) {
           return;
         }
         if (result === 'unauthorized') {
@@ -111,7 +116,7 @@ export class LiveStream {
         this.schedule();
       },
       () => {
-        if (this.running) {
+        if (this.running && generation === this.generation) {
           this.schedule();
         }
       },

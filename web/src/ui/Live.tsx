@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { probe } from '../api';
+import { HostClock } from '../clock';
 import { type Connection, formatElapsed, LiveReducer, reconnectNotice, type SlidesView, type View } from '../live';
 import { NOTES_STEP, notesSize, saveNotesSize } from '../storage';
 import { LiveStream } from '../stream';
@@ -13,6 +14,7 @@ const clockFormat = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: 
 
 export function Live({ onUnpaired, onUnpair }: { onUnpaired: (host: string) => void; onUnpair: () => void }) {
   const reducer = useMemo(() => new LiveReducer(), []);
+  const clock = useMemo(() => new HostClock(), []);
   const [view, setView] = useState<View>({ kind: 'connecting' });
   const [connection, setConnection] = useState<Connection>('connecting');
   const [offset, setOffset] = useState(0);
@@ -27,10 +29,10 @@ export function Live({ onUnpaired, onUnpair }: { onUnpaired: (host: string) => v
     const stream = new LiveStream({
       open: () => new EventSource('/v1/events'),
       probe,
-      onState: (snapshot) => {
+      onState: (snapshot, firstOfConnection) => {
         host.current = snapshot.host.name;
-        const parsed = Date.parse(snapshot.hostTime);
-        setOffset(Number.isNaN(parsed) ? 0 : Date.now() - parsed);
+        clock.observe(snapshot.hostTime, Date.now(), firstOfConnection);
+        setOffset(clock.offset());
         setView(reducer.reduce(snapshot));
       },
       onConnection: (next) => {
@@ -127,7 +129,7 @@ function Slides({ view, connection, notes, onNotes }: { view: SlidesView; connec
           <LiveContent view={view} dim={dim} />
         </Pane>
         <Pane label={text.full} padding={padding}>
-          {view.image ? <SwapImage src={view.image} dim={dim} /> : <Pending index={view.index} />}
+          {view.image ? <SwapImage src={view.image} dim={dim} fallback={<Pending index={view.index} />} /> : <Pending index={view.index} />}
         </Pane>
       </div>
       <Counter view={view} connection={connection} />
@@ -153,7 +155,7 @@ function Pane({ label, padding, children }: { label: string; padding: { paddingB
 function LiveContent({ view, dim }: { view: SlidesView; dim: boolean }) {
   switch (view.live.kind) {
     case 'capture':
-      return <SwapImage src={view.live.src} dim={dim} />;
+      return <SwapImage src={view.live.src} dim={dim} fallback={<span class="pane-plain">{text.noScreen}</span>} />;
     case 'black':
       return (
         <div class="projection black">
@@ -211,7 +213,7 @@ function Next({ view, padding }: { view: SlidesView; padding: { paddingBottom: s
             {next === null ? (
               <span class="pane-notice">{text.last}</span>
             ) : next.image ? (
-              <SwapImage src={next.image} />
+              <SwapImage src={next.image} fallback={<span class="pane-plain">{text.slide(next.index)}</span>} />
             ) : (
               <span class="pane-plain">{text.slide(next.index)}</span>
             )}
