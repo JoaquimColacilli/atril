@@ -45,7 +45,7 @@ http://192.168.0.23:47900/?code=482913&name=notebook-iglesia.local
 - `GET /v1/hello`, `POST /v1/pair`, `GET /v1/health` y los archivos del cliente web (`/`, `/assets/…`) son públicos (dentro de la LAN).
 - El resto exige `Authorization: Bearer atk_…` o la cookie `atril_token`.
 - El token se obtiene con `POST /v1/pair` usando el código de 6 dígitos. El host guarda solo el SHA-256 del token.
-- Con `device.platform: "web"`, la respuesta además trae `Set-Cookie: atril_token=…; Max-Age=34560000; Path=/; HttpOnly; SameSite=Strict` (sin `Secure`: es HTTP). El cliente web nunca lee el token; `DELETE /v1/devices/self` borra la cookie.
+- Con `device.platform: "web"`, la respuesta además trae `Set-Cookie: atril_token=…; Max-Age=34560000; Path=/; HttpOnly; SameSite=Strict` (sin `Secure`: es HTTP). El cuerpo trae el token igual, pero el cliente web no lo guarda: usa la cookie. `DELETE /v1/devices/self` la borra.
 - Un `POST` o `DELETE` con un `Origin` que no es el mismo host y puerto del pedido recibe `403 forbidden-origin`. Sin `Origin` pasa.
 - `401` con `urn:atril:problem:unauthorized` significa que el dispositivo fue desvinculado: el cliente borra el token y vuelve a la pantalla de conexión.
 
@@ -53,7 +53,7 @@ http://192.168.0.23:47900/?code=482913&name=notebook-iglesia.local
 
 | Método y ruta | Auth | Respuesta |
 |---|---|---|
-| `GET /` y `GET /assets/…` | no | El cliente web. `/assets/…` lleva hash en el nombre y `Cache-Control: public, max-age=31536000, immutable`; el resto, `no-cache` |
+| `GET /` y `GET /assets/…` | no | El cliente web, con `X-Content-Type-Options: nosniff` y `X-Frame-Options: DENY`. `/assets/…` lleva hash en el nombre y `Cache-Control: public, max-age=31536000, immutable`; el resto, `no-cache` |
 | `GET /v1/health` | no | `200 {"status":"ok","hostTime":"…"}` con `Access-Control-Allow-Origin: *` (la app lo usa para medir la diferencia de reloj en el modo diagnóstico; el cliente web, para probar el nombre `.local`) |
 | `GET /v1/hello` | no | `200 HelloResponse` |
 | `POST /v1/pair` | no | `200 PairResponse` · `400 bad-request` · `401 invalid-code` · `429 too-many-attempts` (con `Retry-After`) |

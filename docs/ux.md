@@ -175,6 +175,7 @@ flowchart LR
 
 - El código se pide adentro de la app instalada: en iOS el ícono de inicio no comparte cookies con Safari.
 - Sin escáner y sin "Buscar la notebook": el QR lo lee la Cámara del iPad.
+- En la lista de dispositivos de la notebook figura como "iPad" o, desde otro navegador, "Navegador".
 - A− y A+ junto a NOTAS (de 18 a 56 px, de a 4, arranca en 28), guardado en el iPad.
 
 ### Interacción

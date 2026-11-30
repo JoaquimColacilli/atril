@@ -63,7 +63,8 @@ La tablet del pastor es un iPad: cliente web servido por el host (ADR-0012), má
 | Host: cliente web embebido, cookie, chequeo de `Origin`, CORS en health, selector "iPad o navegador" / "App de Android" y QR `http://` | hecho |
 | Cliente web (`web/`): Vitest, Playwright WebKit en iPad horizontal y vertical, lint de compatibilidad con Safari 12 | hecho |
 | CI (job `web` y R8 de release) y `release.ps1` con el build web | hecho |
-| `/review`, merge y release v0.2.0 (prerelease) | en curso |
+| `/review` (19 hallazgos, ninguno crítico ni alto) y arreglos de lo que correspondía; el resto queda en el PR | hecho |
+| Merge y release v0.2.0 (prerelease) | hecho |
 | Primera vez en el iPad del pastor (checklist D de testing.md) | Joaco |
 
 ## Alcance de v1

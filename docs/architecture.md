@@ -114,7 +114,7 @@ flowchart TB
   - cada conexión tiene su `Channel` con capacidad 1 y `BoundedChannelFullMode.DropOldest`: un cliente lento solo se pierde estados intermedios.
 - **Autenticación:** handler propio que toma el bearer o, si no viene, la cookie `atril_token`, contra el registro de dispositivos (hash SHA-256 del token, `CryptographicOperations.FixedTimeEquals`). `lastSeen` se escribe a disco como mucho una vez por minuto.
 - **Orden del pipeline:** filtro de red, chequeo de `Origin` (`POST` y `DELETE` de otro host reciben `403`), archivos estáticos, routing, rate limiter, autenticación y endpoints. Los estáticos van antes del routing para que el fallback de endpoints no los tape.
-- **Cliente web:** `ManifestEmbeddedFileProvider` sobre `wwwroot`, que el `.csproj` arma con `web/dist/**` solo si existe `web/dist/index.html` (sin build web, `/` da `404` y el resto anda igual). `/assets/…` con `immutable` por un año; `index.html` y el manifest con `no-cache`. Tests y DemoServer pueden pasar una carpeta (`WebRoot`).
+- **Cliente web:** `ManifestEmbeddedFileProvider` sobre `wwwroot`, que el `.csproj` arma con `web/dist/**` solo si existe `web/dist/index.html` (sin build web, `/` da `404` y el resto anda igual). `/assets/…` con `immutable` por un año; `index.html` y el manifest con `no-cache`; todos con `nosniff` y `X-Frame-Options: DENY`. Tests y DemoServer pueden pasar una carpeta (`WebRoot`). `pack.ps1` falla si falta el build web.
 - **Emparejamiento:** contador de fallos por IP en Core (`PairingAttemptLimiter`, 5 cada 5 min, con `TimeProvider`) y, como techo, el rate limiter nativo de ASP.NET Core (30 pedidos por minuto por IP en `/v1/pair`).
 - **Filtro de red:** acepta loopback, `10/8`, `172.16/12`, `192.168/16`, `169.254/16`, `fc00::/7` y `fe80::/10`, normalizando antes las IPv4 mapeadas en IPv6. El resto recibe `403`.
 - **Errores:** `AddProblemDetails` con tipos `urn:atril:problem:*`.
@@ -235,8 +235,10 @@ Las firmas exactas se toman de la documentación oficial al compilar contra API 
 |---|---|
 | `src/protocol.ts` | Tipos del contrato |
 | `src/live.ts` | `LiveReducer`: snapshot y conexión → pantalla (lógica pura, como los `UiState` de Android) |
-| `src/stream.ts` | `LiveStream`: `EventSource`, backoff del protocolo, muerto a los 35 s sin bytes, inestable a los 20 s, reconexión al volver a primer plano y prueba con `GET /v1/state` para distinguir desvinculado de sin red |
-| `src/api.ts` | Emparejamiento, prueba de estado y desvincular |
+| `src/stream.ts` | `LiveStream`: `EventSource`, backoff del protocolo, muerto a los 35 s sin bytes, inestable a los 20 s, reconexión al volver a primer plano y prueba con `GET /v1/state` para distinguir desvinculado de sin red. Marca el primer estado de cada conexión |
+| `src/clock.ts` | `HostClock`: diferencia de reloj con la mediana de los últimos 10 snapshots, sin el primero de cada conexión (como `HostClock` de Android) |
+| `src/api.ts` | Emparejamiento (se rinde a los 10 s), prueba de estado y desvincular |
+| `src/device.ts` | Si es un iPad (también con iPadOS en modo escritorio), para registrarse como "iPad" o "Navegador" |
 | `src/qr.ts` | Lectura de `?code` y `?name`, y salto al nombre `.local` si resuelve |
 | `src/storage.ts` | `localStorage`: id del dispositivo, host vinculado, tamaño de las notas y pasos ya vistos |
 | `src/strings.ts` | Todos los textos de la UI |

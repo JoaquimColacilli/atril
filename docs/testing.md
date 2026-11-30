@@ -62,6 +62,7 @@ Desde v0.2.0 no se prueba a mano en el celular ni en ningún otro dispositivo (J
 14. `POST /v1/pair` con `platform: "web"` pone la cookie `atril_token` (`HttpOnly`, `SameSite=Strict`, `Path=/`, 400 días); con Android no hay cookie.
 15. La cookie autentica `/v1/state`; sin cookie ni token, o con la de un dispositivo revocado: 401. `DELETE /v1/devices/self` la borra.
 16. `POST /v1/pair` y `DELETE /v1/devices/self` con `Origin` de otro host: 403 `forbidden-origin`.
+17. Los estáticos llevan `X-Content-Type-Options: nosniff` y `X-Frame-Options: DENY`.
 
 ### PowerPoint (integración)
 
@@ -119,7 +120,7 @@ El log del host registra, por cambio de diapositiva, los milisegundos entre el e
 - Reloj del host: mediana del offset y cronómetro correctos con diferencias positivas y negativas.
 - ViewModels: cada fixture `state-*.json` produce el `UiState` esperado.
 - Robolectric en SDK 24, 26, 30, 34 y 37: emparejar por deep link y por código + IP contra un `MockWebServer`, ver un cambio de diapositiva, perder el stream y volver ("Reconectando…" y vuelta a "En vivo"), y desvincular.
-- Escáner (`ScanFlowTest`, Robolectric con un `QrScanner` falso en `QrScanners.factory`): un QR de Atril empareja; cancelar deja la bienvenida sin mensajes; módulo no disponible abre el ingreso manual con su mensaje; un error y una excepción muestran el suyo; un QR ajeno, "Este código QR no es de Atril.".
+- Escáner (`ScanFlowTest`, Robolectric con un `QrScanner` falso en `QrScanners.factory`): un QR de Atril empareja; cancelar deja la bienvenida sin mensajes; módulo no disponible abre el ingreso manual con su mensaje; un error y una excepción muestran el suyo; un QR ajeno, "Este código QR no es de Atril."; un segundo toque con el escáner abierto no abre otro.
 - `CrashLog`: un error no atrapado se guarda y sigue al handler anterior; el arranque siguiente ofrece el informe y después lo olvida.
 
 ### Capturas (Roborazzi)
@@ -160,12 +161,15 @@ Desde `web/`: `npm run lint`, `npm test`, `npm run build` y `npm run e2e` (neces
 
 - `LiveReducer`: show con captura, contador, clics y siguiente; sin captura y host anterior sin `screen`; negro y blanco; fin del show; PowerPoint cerrado u ocupado durante el show; esperando PowerPoint y show; oculta y última; conectando antes del primer snapshot.
 - Avisos de reconexión a los 3 s y a los 60 s; formato del cronómetro.
-- `LiveStream`: primer `state`, backoff del protocolo con espera entre la mitad y el total del paso, muerto a los 35 s, `ping` como señal de vida, 401 en la prueba frena para siempre, reconexión inmediata al volver a primer plano.
+- `LiveStream`: primer `state`, backoff del protocolo con espera entre la mitad y el total del paso, muerto a los 35 s, `ping` como señal de vida, 401 en la prueba frena para siempre, reconexión inmediata al volver a primer plano, cuál es el primer estado de cada conexión, y una prueba vieja no corta la conexión nueva.
+- `HostClock`: sin muestras vale 0; ignora el primer snapshot de cada conexión y las horas ilegibles; mediana de las últimas 10.
+- Emparejamiento: sin respuesta, "offline" a los 10 s.
+- `isIpad`: iPad por user agent, iPadOS en modo escritorio por el toque, y ni Mac ni PC.
 - QR: código de 6 dígitos y solo nombres `.local`; salto al nombre si `/v1/health` responde, quedarse en la IP si no o si tarda más de 2,5 s, y no saltar si ya está ahí.
 
 ### Playwright (WebKit, iPad gen 7 horizontal y vertical)
 
-`playwright.config.ts` levanta el DemoServer (`--web dist`, código `123456`, puerto 47911; control en 47912). Un recorrido: "Seguir en Safari igual", código, Bloqueo automático, En vivo, clics pendientes, negro, blanco, A+ y A− que sobreviven a recargar, reconexión (tecla `d` y `/v1/events` abortado), fin del show, desvincular; y otro con un código incorrecto. Las capturas van a `web/e2e/screenshots/` y en CI quedan en el artifact `web-screenshots`. No se comparan: se miran a ojo cuando cambia la UI.
+`playwright.config.ts` levanta el DemoServer (`--web dist`, código `123456`, puerto 47911; control en 47912). Un recorrido: "Seguir en Safari igual", código, Bloqueo automático, En vivo, clics pendientes, negro, blanco, una captura que no baja ("Sin vista en vivo" y vuelve sola), A+ y A− que sobreviven a recargar, reconexión (tecla `d` y `/v1/events` abortado), fin del show, desvincular; y otro con un código incorrecto. Las capturas de cada corrida van a `web/test-results/screenshots/` (en CI, el artifact `web-screenshots`). Las versionadas de `web/e2e/screenshots/` se actualizan a propósito con `$env:ATRIL_RECORD = '1'; npm run e2e` y se revisan a ojo; no se comparan píxel a píxel.
 
 ## Checklists manuales
 
@@ -216,7 +220,7 @@ El agente maneja el celular por `adb` (instalar, abrir, `input tap` sobre coorde
 
 1. iPad: Ajustes → General → Información → anotar la versión. Con menos de 12, avisarle al agente antes de seguir.
 2. iPad y notebook en la misma Wi-Fi. En la notebook: ícono de Atril → "Conectar un dispositivo" → "iPad o navegador".
-3. Cámara del iPad apuntando al QR → tocar el aviso: se abre Safari con "Agregá Atril a la pantalla de inicio". Si la Cámara no lee el QR, escribir en Safari `http://` y la IP que muestra la ventana, con `:47900`.
+3. Cámara del iPad apuntando al QR → tocar el aviso: se abre Safari con "Agregá Atril a la pantalla de inicio". Anotar si la barra de Safari dice `<nombre>.local` (el iPad encontró la notebook por su nombre) o la IP. Si la Cámara no lee el QR, escribir en Safari `http://` y la IP que muestra la ventana, con `:47900`.
 4. Compartir → "Agregar a inicio" → "Agregar". Abrir Atril desde el ícono nuevo: se ve sin la barra de Safari.
 5. Escribir el código de la notebook. En el paso que sigue: Ajustes → Pantalla y brillo → Bloqueo automático → Nunca, y "Listo".
 6. F5 en la notebook: "EN PANTALLA" y "COMPLETA" con la 1, "Diapositiva 1 de N", SIGUE y NOTAS. Girar el iPad: se acomoda en horizontal y vertical.
