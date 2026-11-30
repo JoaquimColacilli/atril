@@ -11,7 +11,8 @@ async function control(page: Page, key: string): Promise<void> {
 async function shot(page: Page, name: string): Promise<void> {
   const viewport = page.viewportSize();
   const orientation = viewport !== null && viewport.width > viewport.height ? 'horizontal' : 'vertical';
-  await page.screenshot({ path: `e2e/screenshots/ipad-${orientation}-${name}.png` });
+  const folder = process.env.ATRIL_RECORD ? 'e2e/screenshots' : 'test-results/screenshots';
+  await page.screenshot({ path: `${folder}/ipad-${orientation}-${name}.png` });
 }
 
 async function notesSize(page: Page): Promise<number> {
@@ -52,6 +53,12 @@ test('pairs, follows every state, reconnects, keeps the notes size and unpairs',
   await shot(page, '6-blanco');
   await control(page, 'w');
   await expect(page.getByText('La pantalla está en blanco')).toHaveCount(0);
+
+  await page.route('**/v1/live/**', (route) => route.abort());
+  await control(page, 'n');
+  await expect(page.locator('.pane').first().getByText('Sin vista en vivo')).toBeVisible();
+  await page.unroute('**/v1/live/**');
+  await expect(page.locator('.pane').first().locator('img')).toHaveCount(1, { timeout: 15_000 });
 
   const before = await notesSize(page);
   await page.getByRole('button', { name: 'Letra más grande' }).click();
