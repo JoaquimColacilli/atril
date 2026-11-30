@@ -7,8 +7,8 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(process.env.ATRIL_VERSION ?? process.env.npm_package_version ?? '0.0.0'),
   },
   build: {
-    target: 'safari12',
-    cssTarget: 'safari12',
+    target: 'safari16.4',
+    cssTarget: 'safari16.4',
     assetsInlineLimit: 0,
   },
   server: {

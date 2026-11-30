@@ -12,7 +12,6 @@ export default defineConfig(
     files: ['src/**/*.{ts,tsx}'],
     extends: [compat.configs['flat/recommended']],
     languageOptions: { globals: globals.browser },
-    settings: { polyfills: ['navigator.wakeLock'] },
   },
   {
     files: ['tests/**/*.ts', 'e2e/**/*.ts', '*.config.{js,ts}'],
