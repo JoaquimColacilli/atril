@@ -59,7 +59,7 @@ class CrashLog(
                     "Atril ${BuildConfig.VERSION_NAME} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
                 )
                 appendLine("${Build.MANUFACTURER} ${Build.MODEL} · ${Date()}")
-                appendLine("Hilo: ${thread.name}")
+                appendLine("Thread: ${thread.name}")
                 append(error.stackTraceToString())
             }
     }
