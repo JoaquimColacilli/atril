@@ -49,6 +49,8 @@ data class LiveSettings(
     val notesSizeSp: Int?,
     val showNext: Boolean,
     val showNotes: Boolean,
+    val viewPanel: String? = null,
+    val viewSize: String? = null,
 )
 
 class SettingsStore(
@@ -56,7 +58,13 @@ class SettingsStore(
 ) {
     val settings: Flow<LiveSettings> =
         dataStore.data.distinctMap { preferences ->
-            LiveSettings(preferences[NOTES_SIZE], preferences[SHOW_NEXT] ?: true, preferences[SHOW_NOTES] ?: true)
+            LiveSettings(
+                preferences[NOTES_SIZE],
+                preferences[SHOW_NEXT] ?: true,
+                preferences[SHOW_NOTES] ?: true,
+                preferences[VIEW_PANEL],
+                preferences[VIEW_SIZE],
+            )
         }
 
     suspend fun setNotesSize(sp: Int) {
@@ -71,10 +79,22 @@ class SettingsStore(
         dataStore.edit { it[SHOW_NOTES] = show }
     }
 
+    suspend fun setView(
+        panel: String,
+        size: String,
+    ) {
+        dataStore.edit {
+            it[VIEW_PANEL] = panel
+            it[VIEW_SIZE] = size
+        }
+    }
+
     private companion object {
         val NOTES_SIZE = intPreferencesKey("notes_size_sp")
         val SHOW_NEXT = booleanPreferencesKey("show_next")
         val SHOW_NOTES = booleanPreferencesKey("show_notes")
+        val VIEW_PANEL = stringPreferencesKey("view_panel")
+        val VIEW_SIZE = stringPreferencesKey("view_size")
     }
 }
 
