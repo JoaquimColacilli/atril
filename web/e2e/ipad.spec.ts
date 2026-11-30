@@ -1,19 +1,9 @@
 import { expect, type Page, test } from '@playwright/test';
-import { PORT } from '../playwright.config';
+import { BUILD_VERSION, control, reportHostVersion, shot } from './support';
 
-const CONTROL = `http://127.0.0.1:${PORT + 1}`;
-
-async function control(page: Page, key: string): Promise<void> {
-  const response = await page.request.post(`${CONTROL}/${key}`);
-  expect(response.status()).toBe(204);
-}
-
-async function shot(page: Page, name: string): Promise<void> {
-  const viewport = page.viewportSize();
-  const orientation = viewport !== null && viewport.width > viewport.height ? 'horizontal' : 'vertical';
-  const folder = process.env.ATRIL_RECORD ? 'e2e/screenshots' : 'test-results/screenshots';
-  await page.screenshot({ path: `${folder}/ipad-${orientation}-${name}.png` });
-}
+test.beforeEach(async ({ page }) => {
+  await reportHostVersion(page, BUILD_VERSION);
+});
 
 async function notesSize(page: Page): Promise<number> {
   return page.locator('.notes-text').evaluate((element) => parseFloat(window.getComputedStyle(element).fontSize));
