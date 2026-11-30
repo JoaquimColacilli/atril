@@ -336,25 +336,19 @@ private fun Slides(
                 val sizes = rememberPaneHeaderSizes(metrics)
                 val estimate = rememberCounterEstimate(metrics)
                 var counter by remember(metrics) { mutableStateOf<Float?>(null) }
-                val layout =
-                    if (metrics == LiveMetrics.Tablet) {
-                        slideLayout(
-                            SlideLayoutInput(
-                                width = maxWidth.value,
-                                height = maxHeight.value,
-                                ratio = slide.aspectRatio,
-                                weights = view.weights(),
-                                counter = counter ?: estimate,
-                                header = { panel, width -> (sizes.height(panel, width.dp) + PANE_LABEL_GAP).value },
-                                showNext = settings.showNext,
-                                showNotes = settings.showNotes,
-                            ),
-                        )
-                    } else {
-                        null
-                    }
-                if (layout != null && layout.fits) {
-                    FitSlides(board, layout, sizes) { counter = it }
+                val input =
+                    SlideLayoutInput(
+                        width = maxWidth.value,
+                        height = maxHeight.value,
+                        ratio = slide.aspectRatio,
+                        weights = view.weights(),
+                        counter = estimate,
+                        header = { panel, width -> (sizes.height(panel, width.dp) + PANE_LABEL_GAP).value },
+                        showNext = settings.showNext,
+                        showNotes = settings.showNotes,
+                    )
+                if (metrics == LiveMetrics.Tablet && slideLayout(input).fits) {
+                    FitSlides(board, slideLayout(input.copy(counter = counter ?: estimate)), sizes) { counter = it }
                 } else {
                     ScrollSlides(board, maxHeight, wide, short)
                 }
@@ -544,7 +538,7 @@ private fun ScrollSlides(
                 Constraints.fixed(if (beside) width - sideWidth - gap else width, notesHeight),
             )
         val height = if (text == null) upper.height + lower.height else notesTop + notesHeight
-        layout(width, height) {
+        layout(width, maxOf(height, constraints.minHeight)) {
             upper.place(0, 0)
             lower.place(0, upper.height)
             text?.place(if (beside) sideWidth + gap else 0, notesTop)
@@ -693,20 +687,18 @@ private fun PaneContent(pane: PaneBody) {
     val scale by animateFloatAsState(pane.zoom.scale, zoomAnimation(), label = "zoomScale")
     val x by animateFloatAsState(pane.zoom.x, zoomAnimation(), label = "zoomX")
     val y by animateFloatAsState(pane.zoom.y, zoomAnimation(), label = "zoomY")
+    val zoomed =
+        Modifier.graphicsLayer {
+            transformOrigin = TransformOrigin(0f, 0f)
+            scaleX = scale
+            scaleY = scale
+            translationX = (CENTER - x * scale) * size.width
+            translationY = (CENTER - y * scale) * size.height
+        }
     Box(Modifier.fillMaxSize().clipToBounds()) {
-        Box(
-            Modifier.fillMaxSize().graphicsLayer {
-                transformOrigin = TransformOrigin(0f, 0f)
-                scaleX = scale
-                scaleY = scale
-                translationX = (CENTER - x * scale) * size.width
-                translationY = (CENTER - y * scale) * size.height
-            },
-        ) {
-            when (pane.panel) {
-                ViewPanel.Screen -> LiveContent(pane.slide, pane.source, pane.metrics, pane.dim)
-                ViewPanel.Full -> FullContent(pane.slide, pane.source, pane.metrics, pane.dim)
-            }
+        when (pane.panel) {
+            ViewPanel.Screen -> LiveContent(pane.slide, pane.source, pane.metrics, pane.dim, zoomed)
+            ViewPanel.Full -> FullContent(pane.slide, pane.source, pane.metrics, pane.dim, zoomed)
         }
     }
 }
@@ -1002,10 +994,11 @@ private fun BoxScope.LiveContent(
     source: SlideSource,
     metrics: LiveMetrics,
     dim: Float,
+    zoomed: Modifier,
 ) {
     when (val live = slide.live) {
         is LiveView.Capture -> {
-            LiveImage(source, live.path, Modifier.fillMaxSize().alpha(dim))
+            LiveImage(source, live.path, Modifier.fillMaxSize().alpha(dim).then(zoomed))
         }
 
         LiveView.Black -> {
@@ -1063,13 +1056,14 @@ private fun FullContent(
     source: SlideSource,
     metrics: LiveMetrics,
     dim: Float,
+    zoomed: Modifier,
 ) {
     Crossfade(
         targetState = slide.index to slide.image,
         animationSpec = tween(SLIDE_FADE_MILLIS, easing = FastOutSlowInEasing),
         label = "slide",
     ) { (index, image) ->
-        SlideImage(source, image, Modifier.fillMaxSize().alpha(dim)) {
+        SlideImage(source, image, Modifier.fillMaxSize().alpha(dim), zoomed) {
             Column(
                 modifier = Modifier.fillMaxSize().background(AtrilTheme.colors.surface),
                 verticalArrangement = Arrangement.Center,
@@ -1136,6 +1130,7 @@ private fun SlideImage(
     source: SlideSource,
     path: String?,
     modifier: Modifier,
+    imageModifier: Modifier = Modifier,
     placeholder: @Composable () -> Unit,
 ) {
     if (path == null) {
@@ -1147,7 +1142,13 @@ private fun SlideImage(
     Box(modifier) {
         if (failed) placeholder()
         key(attempt) {
-            LocalSlideImages.current.image(source, path, Modifier.fillMaxSize(), { failed = true }, { failed = false })
+            LocalSlideImages.current.image(
+                source,
+                path,
+                Modifier.fillMaxSize().then(imageModifier),
+                { failed = true },
+                { failed = false },
+            )
         }
     }
     LaunchedEffect(failed, attempt) {

@@ -35,7 +35,6 @@ data class PanelPair<T>(
 enum class ControlsShape {
     Row,
     Stack,
-    Inline,
 }
 
 data class SlideLayoutInput(
@@ -90,7 +89,6 @@ object LayoutSpec {
         when (shape) {
             ControlsShape.Row -> LayoutSize(ZOOM_ROW + CONTROLS_GAP + JOYSTICK, JOYSTICK)
             ControlsShape.Stack -> LayoutSize(ZOOM_ROW, ZOOM_BUTTON + CONTROLS_GAP + JOYSTICK)
-            ControlsShape.Inline -> LayoutSize(ZOOM_ROW + CONTROLS_GAP + ZOOM_BUTTON * 5, ZOOM_BUTTON)
         }
 }
 

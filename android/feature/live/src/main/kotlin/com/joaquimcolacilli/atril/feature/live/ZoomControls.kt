@@ -35,6 +35,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -80,16 +81,6 @@ internal fun ZoomControls(
                 Joystick(zoom, onZoom)
             }
         }
-
-        ControlsShape.Inline -> {
-            Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-                ZoomSteps(zoom, metrics, onZoom)
-                if (zoom.zoomed) {
-                    Spacer(Modifier.width(GAP))
-                    PanRow(zoom, onZoom)
-                }
-            }
-        }
     }
 }
 
@@ -122,10 +113,14 @@ internal fun PanRow(
     zoom: ZoomState,
     onZoom: (ZoomAction) -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(INLINE_GAP)) {
+    val shown = zoom.zoomed
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(INLINE_GAP),
+        modifier = if (shown) Modifier else Modifier.alpha(0f).clearAndSetSemantics {},
+    ) {
         PanButton(PanDirection.Left, zoom, onZoom)
         PanButton(PanDirection.Up, zoom, onZoom)
-        ResetButton(onZoom)
+        ResetButton(onZoom, enabled = shown)
         PanButton(PanDirection.Down, zoom, onZoom)
         PanButton(PanDirection.Right, zoom, onZoom)
     }
@@ -170,11 +165,12 @@ private fun PanButton(
 private fun ResetButton(
     onZoom: (ZoomAction) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     ZoomButton(
         stringResource(R.string.live_zoom_reset),
         R.drawable.ic_zoom_reset,
-        enabled = true,
+        enabled = enabled,
         repeat = false,
         modifier,
     ) {
@@ -202,16 +198,17 @@ private fun ZoomButton(
         LaunchedEffect(pressed) {
             if (pressed) {
                 repeated = false
-                delay(HOLD_DELAY_MILLIS)
-                while (active) {
-                    repeated = true
-                    press()
-                    delay(REPEAT_MILLIS)
+                try {
+                    delay(HOLD_DELAY_MILLIS)
+                    while (active) {
+                        repeated = true
+                        press()
+                        delay(REPEAT_MILLIS)
+                    }
+                } finally {
+                    repeated = false
                 }
             }
-        }
-        LaunchedEffect(enabled) {
-            if (!enabled) repeated = false
         }
     }
     Box(

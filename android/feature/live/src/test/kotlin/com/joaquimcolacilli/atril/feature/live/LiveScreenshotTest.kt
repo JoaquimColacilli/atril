@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.SemanticsActions
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -455,6 +457,59 @@ class LiveScreenshotTest {
         compose.onNodeWithText("Ajustes").assertIsDisplayed()
     }
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun notesHiddenPhone() {
+        show(
+            live("state-running.json"),
+            ViewState.Default,
+            settings = LiveSettings(null, showNext = true, showNotes = false),
+        )
+
+        compose.onRoot().captureRoboImage()
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun endedZoomedTablet() {
+        show(live("state-ended.json"), ViewState.Default.choose(ViewPanel.Screen, ViewMode.Large))
+        press("Acercar", times = 4)
+        press("Mover a la derecha", times = 5)
+        press("Mover abajo", times = 5)
+
+        compose.onNodeWithText("Terminó la presentación").assertIsDisplayed()
+        compose.onRoot().captureRoboImage()
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun theExpandedBarKeepsAcercarInPlaceWhenTheArrowsAppear() {
+        show(live("state-running.json"), ViewState.Default.choose(ViewPanel.Full, ViewMode.Expanded))
+        val before = compose.onNodeWithContentDescription("Acercar").getUnclippedBoundsInRoot()
+
+        compose.onNodeWithContentDescription("Acercar").performClick()
+
+        assertEquals(before, compose.onNodeWithContentDescription("Acercar").getUnclippedBoundsInRoot())
+        compose.onNodeWithContentDescription("Mover arriba").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun aHoldThatSlidesOffTheArrowDoesNotSwallowTheNextTap() {
+        show(live("state-running.json"), ViewState.Default)
+        zoomIn(times = 1)
+
+        compose.onNodeWithContentDescription("Mover abajo").performTouchInput {
+            down(center)
+            advanceEventTime(PARTIAL_HOLD_MILLIS)
+            moveTo(Offset(-width.toFloat(), center.y))
+            up()
+        }
+        compose.onNodeWithContentDescription("Mover abajo").performClick()
+
+        compose.onNodeWithContentDescription("Mover abajo").assertIsNotEnabled()
+    }
+
     private fun zoomIn(times: Int) {
         repeat(times) { compose.onNodeWithContentDescription("Acercar").performClick() }
     }
@@ -473,6 +528,7 @@ class LiveScreenshotTest {
         view: ViewState,
         actions: LiveActions = NoActions,
         controls: Boolean = false,
+        settings: LiveSettings = LiveSettings(null, showNext = true, showNotes = true),
     ) {
         val slide = (state as? LiveUiState.Slides)?.slide
         val wide = (slide?.aspectRatio ?: WIDE) > SQUARE_ENOUGH
@@ -484,7 +540,7 @@ class LiveScreenshotTest {
                 ) {
                     LiveScreen(
                         state,
-                        LiveSettings(null, showNext = true, showNotes = true),
+                        settings,
                         actions,
                         controlsVisible = controls,
                         view = view,
@@ -512,6 +568,7 @@ class LiveScreenshotTest {
         const val WIDE = 1.7778f
         const val SQUARE_ENOUGH = 1.5f
         const val HOLD_MILLIS = 1_500L
+        const val PARTIAL_HOLD_MILLIS = 500L
         const val LONG_NOTES =
             "Invitar a ponerse de pie.\nOración breve, sin apuro.\nLeer Juan 3:16 despacio.\n" +
                 "Pausa antes de la pregunta.\nContar la anécdota del puente.\nVolver al texto.\n" +

@@ -415,7 +415,7 @@ private fun ExpandedActions(
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         ZoomSteps(zoom, metrics, onZoom)
-        if (zoom.zoomed) PanRow(zoom, onZoom)
+        PanRow(zoom, onZoom)
         ModeActions(metrics, onChoose, onExit)
     }
 }
