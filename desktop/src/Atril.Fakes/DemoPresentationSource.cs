@@ -45,7 +45,7 @@ public sealed class DemoPresentationSource : IPresentationSource, IDisposable
         _state = state;
         _time = time;
         _captures = captures;
-        _directory = directory ?? Path.Combine(AppContext.BaseDirectory, "demo");
+        _directory = Path.GetFullPath(directory ?? Path.Combine(AppContext.BaseDirectory, "demo"));
         _file = JsonSerializer.Deserialize(File.ReadAllText(Path.Combine(_directory, "demo.json")), DemoJsonContext.Default.DemoFile)
             ?? throw new InvalidDataException("demo.json is empty.");
         _sequence = ShowSequence.Create(
