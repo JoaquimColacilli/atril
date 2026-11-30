@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { fetchHostVersion, probe } from '../api';
 import { HostClock } from '../clock';
 import { type Connection, formatElapsed, LiveReducer, reconnectNotice, type ReconnectNotice, type SlidesView, type View } from '../live';
@@ -9,12 +9,16 @@ import { text } from '../strings';
 import { shouldReload } from '../update';
 import { choose, exitExpanded, fromLayout, marked, type Mode, type Panel, settled, type Size, type ViewState, weights } from '../view';
 import { Glyph, Message, SwapImage, useNow } from './common';
-import { ExpandedBar, PaneHeader, useViewportWidth } from './ViewModes';
+import { ExpandedBar, PaneHeader, useViewport } from './ViewModes';
 
 const NOT_FOUND_AFTER = 15000;
 const MARGIN = 24;
 const PANE_GAP = 12;
 const COMPACT_BELOW = 360;
+const SHORT_SCREEN = 480;
+const SHORT_PAIR_WIDTH = 0.6;
+
+let connectionsSinceLoad = 0;
 
 function checkForUpdate(): void {
   void fetchHostVersion().then((version) => {
@@ -35,7 +39,6 @@ export function Live({ onUnpaired, onUnpair }: { onUnpaired: (host: string) => v
   const [offset, setOffset] = useState(0);
   const [notes, setNotes] = useState(notesSize());
   const [layout, setLayout] = useState<ViewState>(() => fromLayout(viewLayout()));
-  const connections = useRef(0);
   const host = useRef('');
   const current = useRef<Connection>('connecting');
   const reconnectingSince = useRef(0);
@@ -48,10 +51,10 @@ export function Live({ onUnpaired, onUnpair }: { onUnpaired: (host: string) => v
       probe,
       onState: (snapshot, firstOfConnection) => {
         if (firstOfConnection) {
-          if (connections.current > 0) {
+          if (connectionsSinceLoad > 0) {
             checkForUpdate();
           }
-          connections.current += 1;
+          connectionsSinceLoad += 1;
         }
         host.current = snapshot.host.name;
         clock.observe(snapshot.hostTime, Date.now(), firstOfConnection);
@@ -106,7 +109,7 @@ export function Live({ onUnpaired, onUnpair }: { onUnpaired: (host: string) => v
   }
 
   const notice = reconnectNotice(connection, reconnectingSince.current, now);
-  const bar = <TopBar host={view.hostName} connection={connection} notice={notice} startedAt={view.kind === 'slides' ? view.startedAt : null} offset={offset} now={now} onHost={unpair} />;
+  const bar = <TopBar hidden={view.kind === 'slides' && layout.mode === 'expanded'} host={view.hostName} connection={connection} notice={notice} startedAt={view.kind === 'slides' ? view.startedAt : null} offset={offset} now={now} onHost={unpair} />;
   if (view.kind === 'waiting') {
     return (
       <div class="live-screen">
@@ -123,10 +126,10 @@ export function Live({ onUnpaired, onUnpair }: { onUnpaired: (host: string) => v
   );
 }
 
-function TopBar(props: { host: string; connection: Connection; notice: ReturnType<typeof reconnectNotice>; startedAt: string | null; offset: number; now: number; onHost: () => void }) {
+function TopBar(props: { hidden: boolean; host: string; connection: Connection; notice: ReturnType<typeof reconnectNotice>; startedAt: string | null; offset: number; now: number; onHost: () => void }) {
   if (props.notice) {
     return (
-      <header class="bar banner" role="status">
+      <header class="bar banner" role="status" aria-hidden={props.hidden ? true : undefined}>
         <span class="dot warning" />
         <span>{props.notice === 'stillTrying' ? text.stillReconnecting : text.reconnecting}</span>
       </header>
@@ -135,7 +138,7 @@ function TopBar(props: { host: string; connection: Connection; notice: ReturnTyp
   const tone = props.connection === 'live' ? 'live' : props.connection === 'unpaired' ? 'danger' : 'warning';
   const started = props.startedAt ? Date.parse(props.startedAt) : NaN;
   return (
-    <header class="bar">
+    <header class="bar" aria-hidden={props.hidden ? true : undefined}>
       <button class="host" onClick={props.onHost} aria-label={text.hostLabel(props.host)}>
         <span class="host-inner">
           <span class={`dot ${tone}`} />
@@ -164,27 +167,29 @@ interface SlidesProps {
 function Slides({ view, connection, notes, onNotes, layout, notice, onChoose, onExit }: SlidesProps) {
   const dim = view.ended !== null || connection === 'reconnecting';
   const padding = { paddingBottom: `${100 / view.aspectRatio}%` };
-  const viewport = useViewportWidth();
+  const viewport = useViewport();
   const shares = weights(layout);
-  const available = viewport - 2 * MARGIN - PANE_GAP;
+  const pairWidth = viewport.height <= SHORT_SCREEN ? viewport.width * SHORT_PAIR_WIDTH : viewport.width - 2 * MARGIN;
+  const available = pairWidth - PANE_GAP;
   const compact = (panel: Panel) => (available * shares[panel]) / (shares.screen + shares.full) < COMPACT_BELOW;
   const expanded = layout.mode === 'expanded' ? layout.panel : null;
+  const covered = expanded !== null ? true : undefined;
+  const bar = (panel: Panel) => (expanded === panel ? <ExpandedBar view={view} connection={connection} notice={notice} onChoose={(mode) => onChoose(panel, mode)} onExit={onExit} /> : null);
   return (
     <section class="slides">
       <div class="pair-row">
-        <Pane label={text.onScreen} name={text.onScreenName} padding={padding} weight={shares.screen} expanded={expanded === 'screen'} compact={compact('screen')} marked={marked(layout, 'screen')} onChoose={(mode) => onChoose('screen', mode)}>
+        <Pane label={text.onScreen} name={text.onScreenName} padding={padding} ratio={view.aspectRatio} weight={shares.screen} expanded={expanded === 'screen'} hidden={expanded === 'full'} compact={compact('screen')} marked={marked(layout, 'screen')} onChoose={(mode) => onChoose('screen', mode)} bar={bar('screen')}>
           <LiveContent view={view} dim={dim} />
         </Pane>
-        <Pane label={text.full} name={text.fullName} padding={padding} weight={shares.full} expanded={expanded === 'full'} compact={compact('full')} marked={marked(layout, 'full')} onChoose={(mode) => onChoose('full', mode)}>
+        <Pane label={text.full} name={text.fullName} padding={padding} ratio={view.aspectRatio} weight={shares.full} expanded={expanded === 'full'} hidden={expanded === 'screen'} compact={compact('full')} marked={marked(layout, 'full')} onChoose={(mode) => onChoose('full', mode)} bar={bar('full')}>
           {view.image ? <SwapImage src={view.image} dim={dim} fallback={<Pending index={view.index} />} /> : <Pending index={view.index} />}
         </Pane>
       </div>
-      <Counter view={view} connection={connection} />
-      <div class="below">
+      <Counter view={view} connection={connection} hidden={expanded !== null} />
+      <div class="below" aria-hidden={covered}>
         <Next view={view} padding={padding} />
         <Notes view={view} size={notes} onNotes={onNotes} />
       </div>
-      {expanded !== null ? <ExpandedBar view={view} connection={connection} notice={notice} onChoose={(mode) => onChoose(expanded, mode)} onExit={onExit} /> : null}
     </section>
   );
 }
@@ -193,21 +198,49 @@ interface PaneProps {
   label: string;
   name: string;
   padding: { paddingBottom: string };
+  ratio: number;
   weight: number;
   expanded: boolean;
+  hidden: boolean;
   compact: boolean;
   marked: Size | null;
   onChoose: (mode: Mode) => void;
+  bar: ComponentChildren;
   children: ComponentChildren;
 }
 
-function Pane({ label, name, padding, weight, expanded, compact, marked, onChoose, children }: PaneProps) {
+interface Fit {
+  width: number;
+  height: number;
+}
+
+function Pane({ label, name, padding, ratio, weight, expanded, hidden, compact, marked, onChoose, bar, children }: PaneProps) {
+  const area = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<Fit | null>(null);
+  useLayoutEffect(() => {
+    if (!expanded || area.current === null) {
+      if (fit !== null) {
+        setFit(null);
+      }
+      return;
+    }
+    const box = area.current.getBoundingClientRect();
+    const width = Math.floor(Math.min(box.width, box.height * ratio));
+    const height = Math.floor(width / ratio);
+    if (fit === null || fit.width !== width || fit.height !== height) {
+      setFit({ width, height });
+    }
+  });
+  const frame = expanded ? (fit !== null ? { width: `${fit.width}px`, height: `${fit.height}px` } : undefined) : padding;
   return (
-    <div class={`pane${expanded ? ' expanded' : ''}`} style={{ flexGrow: String(weight) }}>
+    <div class={`pane${expanded ? ' expanded' : ''}`} style={{ flexGrow: String(weight) }} aria-hidden={hidden ? true : undefined}>
       <PaneHeader label={label} name={name} marked={marked} compact={compact} onChoose={onChoose} />
-      <div class="frame" style={expanded ? undefined : padding}>
-        <div class="frame-content">{children}</div>
+      <div class="frame-area" ref={area}>
+        <div class="frame" style={frame}>
+          <div class="frame-content">{children}</div>
+        </div>
       </div>
+      {bar}
     </div>
   );
 }
@@ -248,9 +281,9 @@ function Pending({ index }: { index: number }) {
   );
 }
 
-function Counter({ view, connection }: { view: SlidesView; connection: Connection }) {
+function Counter({ view, connection, hidden }: { view: SlidesView; connection: Connection; hidden: boolean }) {
   return (
-    <div class="counter">
+    <div class="counter" aria-hidden={hidden ? true : undefined}>
       <div class="counter-main">
         {view.position !== null ? <span class="count">{text.counter(view.position, view.total)}</span> : <span class="chip">{text.hidden}</span>}
         {view.paused ? <span class="chip warning">{text.paused}</span> : null}

@@ -1,13 +1,22 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Connection, ReconnectNotice, SlidesView } from '../live';
 import { text } from '../strings';
 import type { Mode, Size } from '../view';
 
-export function useViewportWidth(): number {
-  const [width, setWidth] = useState(window.innerWidth);
+export interface Viewport {
+  width: number;
+  height: number;
+}
+
+function currentViewport(): Viewport {
+  return { width: window.innerWidth, height: window.innerHeight };
+}
+
+export function useViewport(): Viewport {
+  const [viewport, setViewport] = useState(currentViewport);
   useEffect(() => {
-    const update = () => setWidth(window.innerWidth);
+    const update = () => setViewport(currentViewport());
     window.addEventListener('resize', update);
     window.addEventListener('orientationchange', update);
     return () => {
@@ -15,7 +24,7 @@ export function useViewportWidth(): number {
       window.removeEventListener('orientationchange', update);
     };
   }, []);
-  return width;
+  return viewport;
 }
 
 function ExpandIcon() {
@@ -54,13 +63,27 @@ export function PaneHeader({ label, name, marked, compact, onChoose }: { label: 
   );
 }
 
+function tone(connection: Connection): string {
+  if (connection === 'live') {
+    return 'live';
+  }
+  return connection === 'unpaired' ? 'danger' : 'warning';
+}
+
 export function ExpandedBar({ view, connection, notice, onChoose, onExit }: { view: SlidesView; connection: Connection; notice: ReconnectNotice; onChoose: (mode: Mode) => void; onExit: () => void }) {
+  const exit = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (exit.current !== null) {
+      exit.current.focus();
+    }
+  }, []);
   const count = view.position !== null ? text.shortCounter(view.position, view.total) : text.hidden;
-  const clicks = view.clicksRemaining > 0 && view.ended === null ? ` · ${text.clicks(view.clicksRemaining)}` : '';
+  const status = view.clicksRemaining > 0 && view.ended === null ? text.expandedStatus(count, text.clicks(view.clicksRemaining)) : count;
   return (
     <div class="expanded-bar">
       <div class="expanded-status" role="status">
-        <span class="expanded-count">{count + clicks}</span>
+        <span class={`dot ${tone(connection)}`} />
+        <span class="expanded-count">{status}</span>
         {notice ? <span class="chip warning">{notice === 'stillTrying' ? text.stillReconnecting : text.reconnecting}</span> : null}
         {!notice && connection === 'unstable' ? <span class="chip warning">{text.unstable}</span> : null}
         {view.paused ? <span class="chip warning">{text.paused}</span> : null}
@@ -73,7 +96,7 @@ export function ExpandedBar({ view, connection, notice, onChoose, onExit }: { vi
         <button type="button" class="bar-mode" aria-label={text.modeLargeLabel} onClick={() => onChoose('large')}>
           {text.modeLarge}
         </button>
-        <button type="button" class="exit-button" aria-label={text.exitExpandedLabel} onClick={onExit}>
+        <button type="button" class="exit-button" ref={exit} aria-label={text.exitExpandedLabel} onClick={onExit}>
           {text.exitExpanded}
         </button>
       </div>

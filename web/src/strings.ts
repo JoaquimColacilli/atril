@@ -40,6 +40,7 @@ export const text = {
   expandLabel: 'Ampliar a toda la pantalla',
   exitExpandedLabel: 'Salir de la vista ampliada',
   shortCounter: (position: number, total: number) => `${position} de ${total}`,
+  expandedStatus: (count: string, clicks: string) => `${count} · ${clicks}`,
   next: 'SIGUE',
   notes: 'NOTAS',
   noScreen: 'Sin vista en vivo',
