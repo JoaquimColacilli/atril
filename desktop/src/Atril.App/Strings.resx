@@ -59,6 +59,15 @@
   <data name="ConnectUnpair" xml:space="preserve">
     <value>Desvincular</value>
   </data>
+  <data name="ConnectBodyWeb" xml:space="preserve">
+    <value>En el iPad, abrí la Cámara y apuntá a este código: se abre Atril en Safari. Seguí los pasos de la pantalla para agregarlo al inicio.</value>
+  </data>
+  <data name="ConnectForIpad" xml:space="preserve">
+    <value>iPad o navegador</value>
+  </data>
+  <data name="ConnectForAndroid" xml:space="preserve">
+    <value>App de Android</value>
+  </data>
   <data name="TrayAutoStart" xml:space="preserve">
     <value>Iniciar con Windows</value>
   </data>

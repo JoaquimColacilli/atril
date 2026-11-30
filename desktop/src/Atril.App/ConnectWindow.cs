@@ -23,6 +23,8 @@ internal sealed class ConnectWindow : Form
     private static readonly Color DangerColor = Color.FromArgb(0xB9, 0x1C, 0x1C);
 
     private readonly AtrilHost _host;
+    private readonly Label _body;
+    private readonly RadioButton _forIpad;
     private readonly Action<NetworkProblem> _fix;
     private readonly TableLayoutPanel _pairing;
     private readonly TableLayoutPanel _problem;
@@ -65,7 +67,13 @@ internal sealed class ConnectWindow : Form
         var root = Column();
         root.Padding = new Padding(24, 20, 24, 16);
         root.Controls.Add(Label(Copy.ConnectTitle, Fonts.Ui(15f, FontStyle.Bold), Ink, new Padding(0, 0, 0, 6)));
-        root.Controls.Add(Label(Copy.ConnectBody, Font, Secondary, new Padding(0, 0, 0, 16)));
+        _body = Label(Copy.ConnectBodyWeb, Font, Secondary, new Padding(0, 0, 0, 10));
+        root.Controls.Add(_body);
+        _forIpad = Choice(Copy.ConnectForIpad, selected: true);
+        var choices = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 12) };
+        choices.Controls.Add(_forIpad);
+        choices.Controls.Add(Choice(Copy.ConnectForAndroid, selected: false));
+        root.Controls.Add(choices);
 
         _qr = new PictureBox { Size = new Size(QrSize, QrSize), Anchor = AnchorStyles.Top, Margin = new Padding(0, 0, 0, 8) };
         _code = Label(string.Empty, Fonts.Mono(26f), Ink, new Padding(0));
@@ -256,9 +264,12 @@ internal sealed class ConnectWindow : Form
         if (current is not null && current != _shown)
         {
             _shown = current;
-            var payload = new QrPayload(_host.Settings.HostId, _host.State.Current.Host.Name, current.Value, _host.Settings.Port, LocalAddresses.PrivateIPv4());
+            var addresses = LocalAddresses.PrivateIPv4();
+            var link = _forIpad.Checked && addresses.Count > 0
+                ? WebPairingLink.Build(addresses[0], _host.Settings.Port, current.Value, WebPairingLink.MdnsHost(System.Net.Dns.GetHostName()))
+                : new QrPayload(_host.Settings.HostId, _host.State.Current.Host.Name, current.Value, _host.Settings.Port, addresses).ToUri();
             var previous = _qr.Image;
-            _qr.Image = RenderQr(payload.ToUri(), _qr.Width);
+            _qr.Image = RenderQr(link, _qr.Width);
             previous?.Dispose();
             _code.Text = current.Value.Insert(3, " ");
         }
@@ -358,6 +369,29 @@ internal sealed class ConnectWindow : Form
             Margin = new Padding(0),
             Padding = new Padding(0),
         };
+
+    private RadioButton Choice(string text, bool selected)
+    {
+        var choice = new RadioButton
+        {
+            Text = text,
+            AutoSize = true,
+            Checked = selected,
+            Font = Font,
+            ForeColor = Ink,
+            Margin = new Padding(0, 0, 16, 0),
+        };
+        choice.CheckedChanged += (_, _) =>
+        {
+            if (choice.Checked)
+            {
+                _body.Text = _forIpad.Checked ? Copy.ConnectBodyWeb : Copy.ConnectBody;
+                _shown = null;
+                UpdatePairing();
+            }
+        };
+        return choice;
+    }
 
     private static Label Label(string text, Font font, Color color, Padding margin) =>
         new()
