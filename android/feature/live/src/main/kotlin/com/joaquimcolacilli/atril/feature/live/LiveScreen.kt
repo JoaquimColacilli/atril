@@ -58,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
@@ -687,14 +688,13 @@ private fun PaneContent(pane: PaneBody) {
     val scale by animateFloatAsState(pane.zoom.scale, zoomAnimation(), label = "zoomScale")
     val x by animateFloatAsState(pane.zoom.x, zoomAnimation(), label = "zoomX")
     val y by animateFloatAsState(pane.zoom.y, zoomAnimation(), label = "zoomY")
-    val zoomed =
-        Modifier.graphicsLayer {
-            transformOrigin = TransformOrigin(0f, 0f)
-            scaleX = scale
-            scaleY = scale
-            translationX = (CENTER - x * scale) * size.width
-            translationY = (CENTER - y * scale) * size.height
-        }
+    val zoomed: GraphicsLayerScope.() -> Unit = {
+        transformOrigin = TransformOrigin(0f, 0f)
+        scaleX = scale
+        scaleY = scale
+        translationX = (CENTER - x * scale) * size.width
+        translationY = (CENTER - y * scale) * size.height
+    }
     Box(Modifier.fillMaxSize().clipToBounds()) {
         when (pane.panel) {
             ViewPanel.Screen -> LiveContent(pane.slide, pane.source, pane.metrics, pane.dim, zoomed)
@@ -994,11 +994,11 @@ private fun BoxScope.LiveContent(
     source: SlideSource,
     metrics: LiveMetrics,
     dim: Float,
-    zoomed: Modifier,
+    zoomed: GraphicsLayerScope.() -> Unit,
 ) {
     when (val live = slide.live) {
         is LiveView.Capture -> {
-            LiveImage(source, live.path, Modifier.fillMaxSize().alpha(dim).then(zoomed))
+            LiveImage(source, live.path, Modifier.fillMaxSize().alpha(dim).graphicsLayer(zoomed))
         }
 
         LiveView.Black -> {
@@ -1056,14 +1056,14 @@ private fun FullContent(
     source: SlideSource,
     metrics: LiveMetrics,
     dim: Float,
-    zoomed: Modifier,
+    zoomed: GraphicsLayerScope.() -> Unit,
 ) {
     Crossfade(
         targetState = slide.index to slide.image,
         animationSpec = tween(SLIDE_FADE_MILLIS, easing = FastOutSlowInEasing),
         label = "slide",
     ) { (index, image) ->
-        SlideImage(source, image, Modifier.fillMaxSize().alpha(dim), zoomed) {
+        SlideImage(source, image, Modifier.fillMaxSize().alpha(dim), Modifier.graphicsLayer(zoomed)) {
             Column(
                 modifier = Modifier.fillMaxSize().background(AtrilTheme.colors.surface),
                 verticalArrangement = Arrangement.Center,
