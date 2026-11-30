@@ -3,7 +3,30 @@ using Atril.Core.State;
 
 namespace Atril.Core.Live;
 
-public sealed record ScreenTarget(nint Window, int Left, int Top, int Width, int Height);
+public sealed record ScreenTarget(nint Window, int Left, int Top, int Width, int Height)
+{
+    public ScreenTarget FitSlide(double aspectRatio)
+    {
+        if (!double.IsFinite(aspectRatio) || aspectRatio <= 0 || Width <= 0 || Height <= 0)
+        {
+            return this;
+        }
+
+        var width = (int)Math.Round(Height * aspectRatio, MidpointRounding.AwayFromZero);
+        if (width < Width)
+        {
+            return this with { Left = Left + ((Width - width) / 2), Width = width };
+        }
+
+        var height = (int)Math.Round(Width / aspectRatio, MidpointRounding.AwayFromZero);
+        if (height < Height)
+        {
+            return this with { Top = Top + ((Height - height) / 2), Height = height };
+        }
+
+        return this;
+    }
+}
 
 public interface IScreenFrame : IDisposable
 {
