@@ -60,6 +60,20 @@ public sealed class ConnectionTracker : IDisposable
         source?.Dispose();
     }
 
+    public void DisconnectAll()
+    {
+        string[] devices;
+        lock (_gate)
+        {
+            devices = [.. _streams.Keys];
+        }
+
+        foreach (var device in devices)
+        {
+            Disconnect(device);
+        }
+    }
+
     private void Disconnect(string deviceId)
     {
         CancellationTokenSource[] sources;
