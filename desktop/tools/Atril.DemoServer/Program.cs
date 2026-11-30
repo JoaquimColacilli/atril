@@ -13,6 +13,7 @@ using Atril.Server.Streaming;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using QRCoder;
@@ -35,7 +36,7 @@ using var demo = new DemoPresentationSource(state, time, live);
 using var connections = new ConnectionTracker(devices);
 await using var app = AtrilServer.Create(
     new AtrilServerServices(state, devices, pairing, demo, connections, time, live),
-    new AtrilServerOptions { Port = options.Port });
+    new AtrilServerOptions { Port = options.Port, WebRoot = options.Web is { } web ? new PhysicalFileProvider(Path.GetFullPath(web)) : null });
 
 demo.Start();
 if (options.AutoAdvance is { } interval)
@@ -44,7 +45,7 @@ if (options.AutoAdvance is { } interval)
 }
 
 await app.StartAsync();
-await using var control = Control.Create(demo, options.Port + 1);
+await using var control = Control.Create(demo, connections, options.Port + 1);
 await control.StartAsync();
 Banner.Print(host, code.Value, options.Port, LocalAddresses.PrivateIPv4());
 
@@ -58,7 +59,7 @@ await control.StopAsync();
 
 internal static class Control
 {
-    public static WebApplication Create(DemoPresentationSource demo, int port)
+    public static WebApplication Create(DemoPresentationSource demo, ConnectionTracker connections, int port)
     {
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = [] });
         builder.WebHost.ConfigureKestrel(kestrel => kestrel.ListenLocalhost(port));
@@ -82,6 +83,9 @@ internal static class Control
                     break;
                 case "e":
                     demo.End();
+                    break;
+                case "d":
+                    connections.DisconnectAll();
                     break;
                 default:
                     return Results.NotFound();

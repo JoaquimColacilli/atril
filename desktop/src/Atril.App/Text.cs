@@ -75,6 +75,12 @@ internal static class Text
 
     public static string ConnectUnpair => Get(nameof(ConnectUnpair));
 
+    public static string ConnectBodyWeb => Get(nameof(ConnectBodyWeb));
+
+    public static string ConnectForIpad => Get(nameof(ConnectForIpad));
+
+    public static string ConnectForAndroid => Get(nameof(ConnectForAndroid));
+
     public static string ConnectExpires(TimeSpan remaining) =>
         Format(nameof(ConnectExpires), string.Create(CultureInfo.InvariantCulture, $"{(int)remaining.TotalMinutes}:{remaining.Seconds:00}"));
 

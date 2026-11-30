@@ -1,6 +1,7 @@
 package com.joaquimcolacilli.atril
 
 import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,12 +36,13 @@ import com.joaquimcolacilli.atril.feature.connect.LocalNetworkPermissionScreen
 import com.joaquimcolacilli.atril.feature.connect.PairingScreen
 import com.joaquimcolacilli.atril.feature.connect.PairingUiState
 import com.joaquimcolacilli.atril.feature.connect.QrScan
+import com.joaquimcolacilli.atril.feature.connect.QrScanners
 import com.joaquimcolacilli.atril.feature.connect.ReplaceHostDialog
 import com.joaquimcolacilli.atril.feature.connect.WelcomeMessage
 import com.joaquimcolacilli.atril.feature.connect.WelcomeScreen
-import com.joaquimcolacilli.atril.feature.connect.rememberQrScanner
 import com.joaquimcolacilli.atril.feature.live.LiveRoute
 import com.joaquimcolacilli.atril.feature.settings.SettingsRoute
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -105,10 +107,15 @@ fun AtrilApp(
     val pairedHost by viewModel.host.collectAsStateWithLifecycle()
     val link by links.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val activity = LocalActivity.current
     val backStack = rememberNavBackStack(Screen.Starting)
     val scope = rememberCoroutineScope()
     var welcomeMessage by rememberSaveable { mutableStateOf<WelcomeMessage?>(null) }
     var replaceWith by rememberSaveable { mutableStateOf<String?>(null) }
+    var scannerUnavailable by rememberSaveable { mutableStateOf(false) }
+    var scanning by remember { mutableStateOf(false) }
+    val crashes = remember(context) { CrashLog.of(context) }
+    var crashReport by remember { mutableStateOf(crashes.read()) }
 
     LaunchedEffect(mode) {
         val root =
@@ -151,7 +158,7 @@ fun AtrilApp(
         raw: String,
         external: Boolean = false,
     ) {
-        val parsed = PairingLink.parse(raw)
+        val parsed = runCatching { PairingLink.parse(raw) }.getOrNull()
         if (parsed == null) {
             showMessage(WelcomeMessage.ForeignQr)
             return
@@ -165,27 +172,61 @@ fun AtrilApp(
         }
     }
 
-    val scanner =
-        rememberQrScanner { result ->
-            when (result) {
-                is QrScan.Scanned -> result.raw?.let { openPairing(it) } ?: showMessage(WelcomeMessage.ForeignQr)
-                QrScan.Unavailable -> showMessage(WelcomeMessage.ScannerUnavailable)
-                QrScan.Cancelled -> Unit
-            }
-        }
-
-    fun startScan() {
-        if (LocalNetworkAccess.isMissing(context)) {
-            push(Screen.Permission(AfterPermission.Scan))
-        } else {
-            welcomeMessage = null
-            scanner()
-        }
-    }
+    val scanner = remember(activity) { activity?.let { runCatching { QrScanners.factory(it) }.getOrNull() } }
 
     fun openAddress() {
         welcomeMessage = null
+        scannerUnavailable = false
         push(if (LocalNetworkAccess.isMissing(context)) Screen.Permission(AfterPermission.Address) else Screen.Address)
+    }
+
+    fun handleScan(result: QrScan) {
+        when (result) {
+            is QrScan.Scanned -> {
+                result.raw?.let { openPairing(it) } ?: showMessage(WelcomeMessage.ForeignQr)
+            }
+
+            QrScan.Cancelled -> {}
+
+            QrScan.Unavailable -> {
+                openAddress()
+                scannerUnavailable = true
+            }
+
+            is QrScan.Failed -> {
+                showMessage(WelcomeMessage.ScannerFailed)
+            }
+        }
+    }
+
+    fun startScan() {
+        if (scanning) return
+        if (LocalNetworkAccess.isMissing(context)) {
+            push(Screen.Permission(AfterPermission.Scan))
+            return
+        }
+        welcomeMessage = null
+        val current = scanner
+        if (current == null) {
+            handleScan(QrScan.Unavailable)
+            return
+        }
+        scanning = true
+        scope.launch {
+            try {
+                val result =
+                    try {
+                        current.scan()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        QrScan.Failed(error)
+                    }
+                handleScan(result)
+            } finally {
+                scanning = false
+            }
+        }
     }
 
     fun openFindList() {
@@ -250,7 +291,15 @@ fun AtrilApp(
                     LaunchedEffect(state) {
                         if (state is PairingUiState.Paired && mode == AppMode.Live) goBack()
                     }
-                    AddressScreen(state, onSubmit = pairing::pair, onBack = ::goBack)
+                    AddressScreen(
+                        state,
+                        onSubmit = pairing::pair,
+                        onBack = {
+                            scannerUnavailable = false
+                            goBack()
+                        },
+                        scannerUnavailable = scannerUnavailable,
+                    )
                 }
                 entry<Screen.Pairing> { key ->
                     val pairing: ConnectViewModel = hiltViewModel()
@@ -327,6 +376,16 @@ fun AtrilApp(
                 }
             },
     )
+
+    crashReport?.let { report ->
+        CrashNotice(
+            onCopy = { copyReport(context, report) },
+            onDismiss = {
+                crashes.clear()
+                crashReport = null
+            },
+        )
+    }
 
     val pendingReplace = replaceWith?.let(PairingLink::parse)
     if (pendingReplace != null) {

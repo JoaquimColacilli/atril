@@ -26,6 +26,7 @@ class AtrilApplication :
     lateinit var clients: NetworkClients
 
     override fun onCreate() {
+        CrashLog.of(this).install()
         super.onCreate()
         runCatching { prefetchQrScanner(this) }
     }

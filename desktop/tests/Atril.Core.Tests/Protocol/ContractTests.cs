@@ -77,7 +77,7 @@ public sealed class ContractTests
     private static JsonTypeInfo TypeInfoFor(string fixture) => fixture switch
     {
         "hello.json" => AtrilJsonContext.Default.HelloResponse,
-        "pair-request.json" => AtrilJsonContext.Default.PairRequest,
+        _ when fixture.StartsWith("pair-request", StringComparison.Ordinal) => AtrilJsonContext.Default.PairRequest,
         "pair-response.json" => AtrilJsonContext.Default.PairResponse,
         _ when fixture.StartsWith("problem-", StringComparison.Ordinal) => AtrilJsonContext.Default.ProblemResponse,
         _ when fixture.StartsWith("state-", StringComparison.Ordinal) => AtrilJsonContext.Default.StateSnapshot,

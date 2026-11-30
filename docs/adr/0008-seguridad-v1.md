@@ -1,6 +1,6 @@
 # ADR-0008: Seguridad de v1 — LAN, token y TLS diferido
 
-**Estado:** Aceptada
+**Estado:** Aceptada. ADR-0012 suma la cookie `atril_token` para el cliente web y el chequeo de `Origin` en `POST` y `DELETE`.
 **Fecha:** 2026-11-29
 **Decide:** Joaco
 

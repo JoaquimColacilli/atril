@@ -5,12 +5,14 @@ using Atril.Core.Live;
 using Atril.Core.Pairing;
 using Atril.Core.Presentation;
 using Atril.Core.State;
+using Atril.Server.Web;
 using Atril.Server.Authentication;
 using Atril.Server.Images;
 using Atril.Server.Pipeline;
 using Atril.Server.Streaming;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,6 +24,8 @@ public sealed record AtrilServerOptions
     public int Port { get; init; } = 47900;
 
     public bool LoopbackOnly { get; init; }
+
+    public IFileProvider? WebRoot { get; init; }
 }
 
 public sealed record AtrilServerServices(
@@ -88,6 +92,11 @@ public static class AtrilServer
         var app = builder.Build();
         app.UseMiddleware<ErrorMiddleware>();
         app.UseMiddleware<LocalNetworkMiddleware>();
+        app.UseMiddleware<OriginMiddleware>();
+        var web = options.WebRoot ?? WebAssets.Embedded();
+        app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = web });
+        app.UseStaticFiles(new StaticFileOptions { FileProvider = web, OnPrepareResponse = WebAssets.SetCacheHeaders });
+        app.UseRouting();
         app.UseRateLimiter();
         app.UseAuthentication();
         app.UseAuthorization();

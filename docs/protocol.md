@@ -1,6 +1,6 @@
 # Protocolo v1
 
-Contrato entre el host de Windows y la app de Android. La fuente de verdad son los JSON Schema de `protocol/v1/schema/`; los ejemplos de `protocol/v1/fixtures/` se usan como tests de contrato en las dos apps. Si algo de este documento contradice un schema, manda el schema.
+Contrato entre el host de Windows y sus clientes: la app de Android y el cliente web del iPad (ADR-0012). La fuente de verdad son los JSON Schema de `protocol/v1/schema/`; los ejemplos de `protocol/v1/fixtures/` se usan como tests de contrato en las dos apps. Si algo de este documento contradice un schema, manda el schema.
 
 ## Principios
 
@@ -31,18 +31,30 @@ atril://pair?v=1&id=h_3c9e1f0a7b2d4e68&name=Notebook%20Iglesia&code=482913&port=
 - `ip` se repite por cada IPv4 privada del host, en orden de preferencia (primero la del adaptador Wi-Fi/Ethernet con gateway).
 - El cliente prueba cada `ip` con `GET /v1/hello` (timeout 1,5 s) y se queda con la primera que responde con el mismo `id`.
 
+Para el iPad, el QR es una URL que abre la Cámara:
+
+```
+http://192.168.0.23:47900/?code=482913&name=notebook-iglesia.local
+```
+
+- `name` es el nombre de la máquina en minúsculas con `.local`. El cliente pide `http://<name>:47900/v1/health` (2,5 s) y, si responde, sigue en esa dirección con el mismo `code`; si no, se queda en la IP.
+- El cliente saca `code` y `name` de la barra de direcciones apenas los lee.
+
 ## Autenticación
 
-- `GET /v1/hello`, `POST /v1/pair` y `GET /v1/health` son públicos (dentro de la LAN).
-- El resto exige `Authorization: Bearer atk_…`.
+- `GET /v1/hello`, `POST /v1/pair`, `GET /v1/health` y los archivos del cliente web (`/`, `/assets/…`) son públicos (dentro de la LAN).
+- El resto exige `Authorization: Bearer atk_…` o la cookie `atril_token`.
 - El token se obtiene con `POST /v1/pair` usando el código de 6 dígitos. El host guarda solo el SHA-256 del token.
+- Con `device.platform: "web"`, la respuesta además trae `Set-Cookie: atril_token=…; Max-Age=34560000; Path=/; HttpOnly; SameSite=Strict` (sin `Secure`: es HTTP). El cuerpo trae el token igual, pero el cliente web no lo guarda: usa la cookie. `DELETE /v1/devices/self` la borra.
+- Un `POST` o `DELETE` con un `Origin` que no es el mismo host y puerto del pedido recibe `403 forbidden-origin`. Sin `Origin` pasa.
 - `401` con `urn:atril:problem:unauthorized` significa que el dispositivo fue desvinculado: el cliente borra el token y vuelve a la pantalla de conexión.
 
 ## Endpoints
 
 | Método y ruta | Auth | Respuesta |
 |---|---|---|
-| `GET /v1/health` | no | `200 {"status":"ok","hostTime":"…"}` (la app lo usa para medir la diferencia de reloj en el modo diagnóstico) |
+| `GET /` y `GET /assets/…` | no | El cliente web, con `X-Content-Type-Options: nosniff` y `X-Frame-Options: DENY`. `/assets/…` lleva hash en el nombre y `Cache-Control: public, max-age=31536000, immutable`; el resto, `no-cache` |
+| `GET /v1/health` | no | `200 {"status":"ok","hostTime":"…"}` con `Access-Control-Allow-Origin: *` (la app lo usa para medir la diferencia de reloj en el modo diagnóstico; el cliente web, para probar el nombre `.local`) |
 | `GET /v1/hello` | no | `200 HelloResponse` |
 | `POST /v1/pair` | no | `200 PairResponse` · `400 bad-request` · `401 invalid-code` · `429 too-many-attempts` (con `Retry-After`) |
 | `GET /v1/state` | sí | `200 StateSnapshot` |
@@ -102,5 +114,6 @@ Ejemplos de cada estado en `protocol/v1/fixtures/state-*.json`.
 ## Compatibilidad
 
 - `protocol` es entero y solo cambia con cambios incompatibles. Campos nuevos opcionales no suben la versión; el cliente ignora campos desconocidos (los schemas son estrictos para el host, no para el cliente).
+- `device.platform: "web"` y `forbidden-origin` (v0.2.0) no suben la versión: el cliente web lo sirve el mismo host, así que nunca habla con uno anterior.
 - `show.current.screen` (v0.1.1) es opcional para el cliente: con un host anterior falta y vale `null`; una app anterior lo ignora. El host nuevo siempre lo manda.
 - `GET /v1/hello` informa `protocol` y `minProtocol` para que el cliente muestre "Actualizá Atril en la notebook" o "Actualizá la app" según corresponda.

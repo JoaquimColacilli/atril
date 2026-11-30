@@ -63,7 +63,7 @@ class ContractTest {
     ): String =
         when {
             name == "hello.json" -> roundTrip(HelloResponse.serializer(), text)
-            name == "pair-request.json" -> roundTrip(PairRequest.serializer(), text)
+            name.startsWith("pair-request") -> roundTrip(PairRequest.serializer(), text)
             name == "pair-response.json" -> roundTrip(PairResponse.serializer(), text)
             name.startsWith("problem-") -> roundTrip(Problem.serializer(), text)
             name.startsWith("state-") -> roundTrip(StateSnapshot.serializer(), text)

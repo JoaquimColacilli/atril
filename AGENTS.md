@@ -13,6 +13,7 @@ Leé completos, en este orden: este archivo, `CLAUDE.md`, `PLAN.md`, `docs/archi
 | `protocol/` | Contrato v1: JSON Schema, fixtures y validador |
 | `desktop/` | Host de Windows (.NET 10) |
 | `android/` | App de Android (Kotlin + Compose) |
+| `web/` | Cliente web para el iPad (TypeScript + Vite + Preact), servido por el host |
 | `docs/` | Arquitectura, protocolo, UX, pruebas, investigación, ADRs y el prompt del agente |
 | `tools/` | Scripts del repo (release local) |
 | `.github/` | CI |
@@ -21,13 +22,14 @@ Leé completos, en este orden: este archivo, `CLAUDE.md`, `PLAN.md`, `docs/archi
 
 - Código, identificadores, nombres de archivos de código y logs técnicos: inglés.
 - Textos de la UI, documentación, commits y PRs: español rioplatense (voseo), claro y sin jerga.
-- Ningún texto de UI hardcodeado: `strings.xml` en Android y un único archivo de recursos en Windows.
+- Ningún texto de UI hardcodeado: `strings.xml` en Android, un único archivo de recursos en Windows y `web/src/strings.ts` en el cliente web.
 
 ## Código
 
 - **Sin comentarios en el código**: ni explicativos, ni `TODO`, ni encabezados. Lo que necesite explicación va en el PR o en un ADR. Si una herramienta o un template genera comentarios, se sacan antes de commitear.
-- Warnings como errores en las dos apps. Suprimir uno exige explicarlo en el PR.
+- Warnings como errores en las dos apps y en el cliente web (`eslint --max-warnings 0`). Suprimir uno exige explicarlo en el PR.
 - C#: nullable, file-scoped namespaces, `sealed` por defecto, records para DTOs, `TimeProvider` para todo lo que dependa del tiempo, logging estructurado con `LoggerMessage`, serialización con `JsonSerializerContext` (sin reflexión).
+- TypeScript: `strict`, `lib` ES2018 y nada que Safari 12 no tenga (`eslint-plugin-compat`); layouts con grid, sin `gap` de flex ni `aspect-ratio`.
 - Kotlin: estilo oficial con ktlint vía Spotless, `kotlinx.serialization`, coroutines estructuradas (nada de `GlobalScope`), estado inmutable expuesto como `StateFlow`.
 - Dependencias: solo las de `docs/architecture.md`. Sumar una exige ADR.
 - Referencias entre proyectos y módulos: solo las de `docs/architecture.md` (en desktop las verifica un test).
@@ -64,6 +66,16 @@ Desde `android/`:
 .\gradlew.bat verifyRoborazziDebug
 .\gradlew.bat :app:assembleDebug
 .\gradlew.bat :app:installDebug
+```
+
+Desde `web/`:
+
+```powershell
+npm ci
+npm run lint
+npm test
+npm run build
+npm run e2e
 ```
 
 ## Git y PRs

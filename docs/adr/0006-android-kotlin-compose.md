@@ -1,6 +1,6 @@
 # ADR-0006: App de Android nativa con Kotlin y Jetpack Compose
 
-**Estado:** Aceptada
+**Estado:** Aceptada. La opción D vuelve como cliente del iPad en ADR-0012; la app de Android sigue.
 **Fecha:** 2026-11-29
 **Decide:** Joaco
 
@@ -34,7 +34,7 @@ Kotlin + Jetpack Compose + Material 3, arquitectura de capas con flujo unidirecc
 
 ## Consecuencias
 - `minSdk 23` (default de AndroidX) para cubrir la tablet vieja; `targetSdk 37`. Reemplazado por `minSdk 24` en ADR-0010.
-- Una web viewer queda como posible v2 para iPad u otros dispositivos.
+- Una web viewer queda como posible v2 para iPad u otros dispositivos. Hecho en v0.2.0 (ADR-0012).
 
 ## Referencias
 - Now in Android: https://github.com/android/nowinandroid

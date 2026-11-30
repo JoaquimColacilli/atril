@@ -52,6 +52,21 @@ Pedido de Joaco después de probar con PowerPoint real: ver lado a lado lo que s
 | Merge y release v0.1.1 (prerelease) | hecho |
 | Autoprueba en la ThinkPad y `/review` | no se corrieron: Joaco pidió cerrar sin más pruebas; quedan para la próxima versión |
 
+## v0.2.0 — iPad y escáner de Android
+
+La tablet del pastor es un iPad: cliente web servido por el host (ADR-0012), más el arreglo del cierre al escanear en Android. Rama `feature/cliente-web`, un PR. Sin pruebas en dispositivos ni equipo Apple: solo automáticas (testing.md).
+
+| Paso | Estado |
+|---|---|
+| Android: R8 conserva los registrars de ML Kit (causa del cierre); escáner detrás de `QrScanner` con `ModuleInstallClient` y un mensaje para cada resultado; registro de cierres con "Copiar informe" | hecho |
+| Contrato: `platform: "web"`, `forbidden-origin` y fixtures | hecho |
+| Host: cliente web embebido, cookie, chequeo de `Origin`, CORS en health, selector "iPad o navegador" / "App de Android" y QR `http://` | hecho |
+| Cliente web (`web/`): Vitest, Playwright WebKit en iPad horizontal y vertical, lint de compatibilidad con Safari 12 | hecho |
+| CI (job `web` y R8 de release) y `release.ps1` con el build web | hecho |
+| `/review` (19 hallazgos, ninguno crítico ni alto) y arreglos de lo que correspondía; el resto queda en el PR | hecho |
+| Merge y release v0.2.0 (prerelease) | hecho |
+| Primera vez en el iPad del pastor (checklist D de testing.md) | Joaco |
+
 ## Alcance de v1
 
 **Incluye**
@@ -62,7 +77,7 @@ Pedido de Joaco después de probar con PowerPoint real: ver lado a lado lo que s
 **Queda afuera de v1**
 - Controlar la presentación desde la tablet.
 - Ver animaciones paso a paso o videos.
-- TLS (ADR-0008), iPad o web, otros programas de presentación (Keynote, Google Slides, Impress, FreeShow).
+- TLS (ADR-0008), otros programas de presentación (Keynote, Google Slides, Impress, FreeShow). El iPad entró en v0.2.0 (ADR-0012).
 - Play Store, firma de código en Windows, telemetría.
 
 ## Restricciones

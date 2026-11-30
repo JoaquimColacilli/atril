@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Atril.DemoServer;
 
-internal sealed record DemoOptions(string? PairingCode, TimeSpan? AutoAdvance, int Port, string? Name, string? DataDirectory)
+internal sealed record DemoOptions(string? PairingCode, TimeSpan? AutoAdvance, int Port, string? Name, string? DataDirectory, string? Web)
 {
     public static DemoOptions Parse(string[] args)
     {
@@ -11,6 +11,7 @@ internal sealed record DemoOptions(string? PairingCode, TimeSpan? AutoAdvance, i
         var port = 47900;
         string? name = null;
         string? dataDirectory = null;
+        string? web = null;
 
         for (var i = 0; i < args.Length; i++)
         {
@@ -37,12 +38,16 @@ internal sealed record DemoOptions(string? PairingCode, TimeSpan? AutoAdvance, i
                     dataDirectory = value;
                     i++;
                     break;
+                case "--web" when !string.IsNullOrWhiteSpace(value):
+                    web = value;
+                    i++;
+                    break;
                 default:
                     throw new ArgumentException($"Unknown or invalid argument: {args[i]}");
             }
         }
 
-        return new DemoOptions(code, autoAdvance, port, name, dataDirectory);
+        return new DemoOptions(code, autoAdvance, port, name, dataDirectory, web);
     }
 
     private static TimeSpan ParseDuration(string text)

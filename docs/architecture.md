@@ -2,10 +2,11 @@
 
 ## Resumen
 
-Dos apps en un monorepo, unidas por un contrato versionado (`protocol/v1`).
+Un host y dos clientes en un monorepo, unidos por un contrato versionado (`protocol/v1`).
 
 - **Host de Windows** (`desktop/`, .NET 10): vive en la bandeja del sistema de la notebook que proyecta. Se engancha a PowerPoint por COM, escucha los eventos del show, lee el estado real con un ciclo de reconciliación, genera una vez las imágenes de las diapositivas y las publica por HTTP + SSE en la red local.
 - **App de Android** (`android/`, Kotlin + Jetpack Compose): encuentra la notebook (DNS-SD, QR o IP), se empareja con un código, escucha el stream de estado y muestra la diapositiva actual, la siguiente y las notas.
+- **Cliente web** (`web/`, TypeScript + Vite + Preact): la misma pantalla para el iPad, servida por el host en `http://<host>:47900/` y agregada al inicio desde Safari (ADR-0012).
 
 No se captura ni se codifica video. Por cada cambio de diapositiva viaja un JSON de alrededor de 1 KB; las imágenes se bajan una vez y quedan en caché.
 
@@ -17,8 +18,12 @@ flowchart LR
         host[Atril host] <-->|COM: eventos + lectura| ppt
     end
     host -->|HTTP + SSE · LAN| app
+    host -->|HTTP + SSE · LAN| web
     subgraph tablet[Tablet o celular Android]
         app[Atril]
+    end
+    subgraph ipad[iPad]
+        web[Atril en Safari]
     end
 ```
 
@@ -31,11 +36,11 @@ La prioridad de todo el diseño es que Atril nunca trabe la proyección. Por eso
 | Proyecto | Target | Contenido |
 |---|---|---|
 | `src/Atril.Core` | `net10.0` | Dominio y contrato: DTOs del protocolo con `JsonSerializerContext`, `IPresentationSource`, `StateStore` (snapshot vigente + revisiones), `ShowSequence` (posición, total y siguiente), emparejamiento (`PairingCode`, `PairingAttemptLimiter`), tokens e ids, `QrPayload`, `IDeviceRegistry`, vista en vivo (`LiveCaptures`, `CaptureSchedule`, `ScreenFeed`) |
-| `src/Atril.Server` | `net10.0` | Kestrel con Minimal APIs: endpoints v1, SSE, autenticación por token, filtro de red privada, ProblemDetails, imágenes. Multiplataforma |
+| `src/Atril.Server` | `net10.0` | Kestrel con Minimal APIs: endpoints v1, SSE, autenticación por token o cookie, filtro de red privada, chequeo de `Origin`, ProblemDetails, imágenes, cliente web embebido. Multiplataforma |
 | `src/Atril.PowerPoint` | `net10.0-windows` | `PowerPointPresentationSource`: actor STA, enganche, eventos (en su STA), reconciliación, ventana del show para la captura, metadatos y notas, `SlideExporter`, `ComScope`, `MessageFilter` |
 | `src/Atril.Fakes` | `net10.0` | `DemoPresentationSource`, que lee `desktop/assets/demo/demo.json` y sus PNG |
 | `src/Atril.App` | `net10.0-windows` (WinExe, WinForms) | Composición con Generic Host, bandeja, ventanas, ajustes, `Platform/` (DNS-SD, firewall, categoría de red, autoarranque, instancia única, captura de la ventana del show), diagnóstico, Velopack, Serilog |
-| `tools/Atril.DemoServer` | `net10.0` (consola) | Servidor + fuente demo sin dependencias de Windows, para desarrollar la app de Android y para el e2e en CI. No se distribuye |
+| `tools/Atril.DemoServer` | `net10.0` (consola) | Servidor + fuente demo sin dependencias de Windows, para desarrollar los clientes y para el e2e en CI. `--web <carpeta>` sirve un build del cliente web; la tecla `d` corta los streams abiertos. No se distribuye |
 | `tests/Atril.Core.Tests` | `net10.0` | Lógica pura (TDD), contrato contra fixtures, test de arquitectura |
 | `tests/Atril.Server.Tests` | `net10.0` | Integración con `WebApplicationFactory` y `FakeTimeProvider` |
 | `tests/Atril.PowerPoint.Tests` | `net10.0-windows` | Lógica pura del adaptador + integración con PowerPoint real (`[Trait("Category","PowerPoint")]`, se saltea si no hay PowerPoint) |
@@ -107,7 +112,9 @@ flowchart TB
   - `event: state`, `id` = revisión, `retry: 2000` en el primero;
   - `event: ping` con `data: {}` cada 15 s sin cambios, con un `CancellationTokenSource(TimeSpan, TimeProvider)` para poder testearlo con `FakeTimeProvider`;
   - cada conexión tiene su `Channel` con capacidad 1 y `BoundedChannelFullMode.DropOldest`: un cliente lento solo se pierde estados intermedios.
-- **Autenticación:** handler propio de bearer contra el registro de dispositivos (hash SHA-256 del token, `CryptographicOperations.FixedTimeEquals`). `lastSeen` se escribe a disco como mucho una vez por minuto.
+- **Autenticación:** handler propio que toma el bearer o, si no viene, la cookie `atril_token`, contra el registro de dispositivos (hash SHA-256 del token, `CryptographicOperations.FixedTimeEquals`). `lastSeen` se escribe a disco como mucho una vez por minuto.
+- **Orden del pipeline:** filtro de red, chequeo de `Origin` (`POST` y `DELETE` de otro host reciben `403`), archivos estáticos, routing, rate limiter, autenticación y endpoints. Los estáticos van antes del routing para que el fallback de endpoints no los tape.
+- **Cliente web:** `ManifestEmbeddedFileProvider` sobre `wwwroot`, que el `.csproj` arma con `web/dist/**` solo si existe `web/dist/index.html` (sin build web, `/` da `404` y el resto anda igual). `/assets/…` con `immutable` por un año; `index.html` y el manifest con `no-cache`; todos con `nosniff` y `X-Frame-Options: DENY`. Tests y DemoServer pueden pasar una carpeta (`WebRoot`). `pack.ps1` falla si falta el build web.
 - **Emparejamiento:** contador de fallos por IP en Core (`PairingAttemptLimiter`, 5 cada 5 min, con `TimeProvider`) y, como techo, el rate limiter nativo de ASP.NET Core (30 pedidos por minuto por IP en `/v1/pair`).
 - **Filtro de red:** acepta loopback, `10/8`, `172.16/12`, `192.168/16`, `169.254/16`, `fc00::/7` y `fe80::/10`, normalizando antes las IPv4 mapeadas en IPv6. El resto recibe `403`.
 - **Errores:** `AddProblemDetails` con tipos `urn:atril:problem:*`.
@@ -143,7 +150,7 @@ Fuera de la carpeta que administra Velopack, para que una actualización no borr
 | Proyecto | Paquetes |
 |---|---|
 | Core | ninguno |
-| Server | framework ASP.NET Core |
+| Server | framework ASP.NET Core, `Microsoft.Extensions.FileProviders.Embedded` (ADR-0012) |
 | PowerPoint | `Microsoft.Office.Interop.PowerPoint` (embebida), `Microsoft.Windows.CsWin32`, framework ASP.NET Core (solo por `ILogger`) |
 | App | `QRCoder` (`PngByteQRCode`), `Velopack`, `Serilog.Extensions.Hosting`, `Serilog.Sinks.File`, `Microsoft.Windows.CsWin32`; System.Drawing para el JPEG de las capturas, del framework de escritorio que ya trae WinForms (ADR-0011) |
 | DemoServer | `QRCoder` (`AsciiQRCode`) |
@@ -216,8 +223,31 @@ Las firmas exactas se toman de la documentación oficial al compilar contra API 
 - El flujo se comparte con `SharingStarted.WhileSubscribed(5_000)`: una rotación no reconecta; pasar a segundo plano sí corta el stream.
 - Reloj del host: offset = mediana de (`hostTime` − hora local de recepción) de los últimos 10 snapshots. El cronómetro usa `startedAt` corregido con ese offset.
 - Deep link `atril://pair` (intent filter): si se escanea el QR con la cámara del sistema, abre la app con todo cargado.
-- Escáner de Google: la app pide descargar el módulo (`ModuleInstallClient`) la primera vez que hay internet, porque en la iglesia puede no haber.
+- Escáner de Google detrás de `QrScanner` (`QrScanners.factory`, reemplazable en tests), creado con la `Activity`: antes de abrirlo, `ModuleInstallClient` comprueba el módulo y, si falta, pide la descarga. Cada resultado (`Scanned`, `Cancelled`, `Unavailable`, `Failed`) termina en un mensaje o en el ingreso manual, nunca en un cierre. R8 conserva el constructor de los `ComponentRegistrar` de ML Kit (`proguard-rules.pro`): sin eso el APK de release se cerraba al escanear.
+- Cierres inesperados: `CrashLog` guarda la traza en `filesDir/crash.txt` y en el arranque siguiente la app muestra un aviso discreto con "Copiar informe".
 - Pantalla siempre encendida mientras se ve "En vivo" o "Esperando", edge-to-edge y modo inmersivo.
+
+## Cliente web
+
+`web/`, con Vite y TypeScript estricto; el build (`web/dist`, unos 32 KB de JS) lo embebe el host. Decisiones y límites en ADR-0012.
+
+| Archivo | Contenido |
+|---|---|
+| `src/protocol.ts` | Tipos del contrato |
+| `src/live.ts` | `LiveReducer`: snapshot y conexión → pantalla (lógica pura, como los `UiState` de Android) |
+| `src/stream.ts` | `LiveStream`: `EventSource`, backoff del protocolo, muerto a los 35 s sin bytes, inestable a los 20 s, reconexión al volver a primer plano y prueba con `GET /v1/state` para distinguir desvinculado de sin red. Marca el primer estado de cada conexión |
+| `src/clock.ts` | `HostClock`: diferencia de reloj con la mediana de los últimos 10 snapshots, sin el primero de cada conexión (como `HostClock` de Android) |
+| `src/api.ts` | Emparejamiento (se rinde a los 10 s), prueba de estado y desvincular |
+| `src/device.ts` | Si es un iPad (también con iPadOS en modo escritorio), para registrarse como "iPad" o "Navegador" |
+| `src/qr.ts` | Lectura de `?code` y `?name`, y salto al nombre `.local` si resuelve |
+| `src/storage.ts` | `localStorage`: id del dispositivo, host vinculado, tamaño de las notas y pasos ya vistos |
+| `src/strings.ts` | Todos los textos de la UI |
+| `src/ui/` | `App` (qué pantalla va), `Install`, `Pair`, `Live` y piezas comunes |
+| `src/styles.css`, `src/fonts/` | Tokens de ux.md, layouts con grid y Atkinson Hyperlegible Next en woff2 |
+| `public/` | Manifest e íconos (`apple-touch-icon` incluido) |
+| `tests/`, `e2e/` | Vitest y Playwright (testing.md) |
+
+Dependencias: solo `preact` en runtime; las de desarrollo están en ADR-0012. Nada más sin ADR.
 
 ## Secuencias
 

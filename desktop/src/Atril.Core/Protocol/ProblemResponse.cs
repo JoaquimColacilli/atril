@@ -17,6 +17,7 @@ public static class ProblemTypes
     public const string TooManyAttempts = "urn:atril:problem:too-many-attempts";
     public const string Unauthorized = "urn:atril:problem:unauthorized";
     public const string ForbiddenNetwork = "urn:atril:problem:forbidden-network";
+    public const string ForbiddenOrigin = "urn:atril:problem:forbidden-origin";
     public const string IncompatibleProtocol = "urn:atril:problem:incompatible-protocol";
     public const string NotFound = "urn:atril:problem:not-found";
     public const string Internal = "urn:atril:problem:internal";

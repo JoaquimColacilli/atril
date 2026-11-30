@@ -62,6 +62,18 @@ if (-not (Test-Path $keystore)) {
 
 if (-not (Test-Path $passwordFile)) { throw "Falta $passwordFile con la contraseña cifrada de la keystore." }
 
+Push-Location (Join-Path $root 'web')
+try {
+    $env:ATRIL_VERSION = $Version
+    Invoke-Checked 'npm ci' { npm.cmd ci --no-audit --no-fund }
+    Invoke-Checked 'El build del cliente web' { npm.cmd run build }
+}
+finally {
+    Remove-Item Env:ATRIL_VERSION -ErrorAction SilentlyContinue
+    Pop-Location
+}
+if (-not (Test-Path (Join-Path $root 'web\dist\index.html'))) { throw 'Falta web\dist\index.html: el host saldría sin el cliente web.' }
+
 try {
     $env:ATRIL_KEYSTORE = $keystore
     $env:ATRIL_KEY_ALIAS = $alias
@@ -101,11 +113,13 @@ try {
 
     $notes = Join-Path ([System.IO.Path]::GetTempPath()) "atril-$Version-notes.md"
     $notesText = @"
-Atril ${Version}: la diapositiva actual, la siguiente y las notas de PowerPoint en una tablet Android.
+Atril ${Version}: la diapositiva actual, la siguiente y las notas de PowerPoint en un iPad, en una tablet Android o en un navegador de la misma red.
 
-**Notebook (Windows 10 u 11):** instalá ``Atril-$Version-win-x64-Setup.exe`` (o ``win-x86`` si Windows es de 32 bits). Si aparece "Windows protegió tu PC", tocá "Más información" y "Ejecutar de todas formas". Aceptá el aviso de Atril y el permiso de Windows para el firewall.
+**Notebook (Windows 10 u 11):** instalá ``Atril-$Version-win-x64-Setup.exe`` (o ``win-x86`` si Windows es de 32 bits); si ya tenés Atril, se instala encima. Si aparece "Windows protegió tu PC", tocá "Más información" y "Ejecutar de todas formas". Aceptá el aviso de Atril y el permiso de Windows para el firewall.
 
-**Tablet o celular (Android 7 o superior):** instalá ``atril-$Version.apk`` y permití instalar apps de esa fuente. Conectala con "Escanear el código QR", "Buscar la notebook" o "Ingresar la dirección".
+**iPad (iOS 12 o superior):** en la notebook, "Conectar" y "iPad o navegador". Escaneá el código con la Cámara del iPad, abrilo en Safari y seguí los pasos: "Compartir", "Agregar a inicio" y el código de 6 dígitos.
+
+**Tablet o celular Android (Android 7 o superior):** instalá ``atril-$Version.apk`` encima de la versión anterior y permití instalar apps de esa fuente. En la notebook, "Conectar" y "App de Android".
 
 **Verificación:** ``SHA256SUMS.txt`` tiene el SHA-256 de cada archivo.
 

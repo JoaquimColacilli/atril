@@ -12,12 +12,18 @@
 | Flujos clave en varias API | Robolectric en SDK 24, 26, 30, 34 y 37 | CI (ubuntu) y local |
 | Capturas | Roborazzi sobre Robolectric | CI (ubuntu) y local |
 | Interacción de UI | Compose UI Test sobre Robolectric | CI (ubuntu) y local |
-| Celular | `adb` por depuración inalámbrica (`screencap`, `uiautomator dump`, `input tap`) | Galaxy S25 Ultra de Joaco |
+| Release de Android con R8 | `:app:minifyReleaseWithR8` y el constructor de los registrars de ML Kit en `seeds.txt` | CI (ubuntu) y local |
+| Lógica del cliente web | Vitest | CI (ubuntu) y local |
+| Cliente web en el iPad | Playwright con WebKit (iPad gen 7 horizontal y vertical) contra el DemoServer | CI (ubuntu) y local |
+| Compatibilidad con Safari 12 | `eslint-plugin-compat`, TypeScript con `lib` ES2018 y `build.target safari12` | CI (ubuntu) y local |
+| Celular | `adb` por depuración inalámbrica (`screencap`, `uiautomator dump`, `input tap`) | Galaxy S25 Ultra de Joaco, hasta v0.1.1 |
 | Autoprueba de PowerPoint | `Atril.exe --self-test` | Notebook de la iglesia |
 | Punta a punta | Test instrumentado + DemoServer + emulador API 37 | Después del MVP (`e2e.yml`) |
-| Manual | Checklists B y C (A después del MVP) | Celular de Joaco, la iglesia |
+| Manual | Checklists C y D (A después del MVP) | La iglesia, el iPad del pastor |
 
 El MVP no tiene emulador (la PC de Joaco no tiene virtualización en el firmware). Robolectric 4.18 empieza en la API 24, que es el `minSdk` (ADR-0010).
+
+Desde v0.2.0 no se prueba a mano en el celular ni en ningún otro dispositivo (Joaco, 29/11/2026), y no hay equipo Apple: todo lo que se pueda se cubre con tests automáticos, y el iPad se prueba por primera vez con la checklist D.
 
 ## Host
 
@@ -51,6 +57,12 @@ El MVP no tiene emulador (la PC de Joaco no tiene virtualización en el firmware
 9. Imágenes: 404 antes de generarse; 200 con `ETag` e `immutable`; 304 con `If-None-Match`; id inválido o índice 0: 404; pedir una faltante le sube la prioridad (el fake del actor lo registra).
 10. `DELETE /v1/devices/self`: 204 y después 401.
 11. Todo error sale como `application/problem+json` con un `type` de la lista del schema.
+12. Cliente web: `/` sin token y con `no-cache`; `/assets/…` con `immutable` por un año; desde una IP pública, 403 como todo lo demás.
+13. `GET /v1/health` con `Access-Control-Allow-Origin: *`.
+14. `POST /v1/pair` con `platform: "web"` pone la cookie `atril_token` (`HttpOnly`, `SameSite=Strict`, `Path=/`, 400 días); con Android no hay cookie.
+15. La cookie autentica `/v1/state`; sin cookie ni token, o con la de un dispositivo revocado: 401. `DELETE /v1/devices/self` la borra.
+16. `POST /v1/pair` y `DELETE /v1/devices/self` con `Origin` de otro host: 403 `forbidden-origin`.
+17. Los estáticos llevan `X-Content-Type-Options: nosniff` y `X-Frame-Options: DENY`.
 
 ### PowerPoint (integración)
 
@@ -108,6 +120,8 @@ El log del host registra, por cambio de diapositiva, los milisegundos entre el e
 - Reloj del host: mediana del offset y cronómetro correctos con diferencias positivas y negativas.
 - ViewModels: cada fixture `state-*.json` produce el `UiState` esperado.
 - Robolectric en SDK 24, 26, 30, 34 y 37: emparejar por deep link y por código + IP contra un `MockWebServer`, ver un cambio de diapositiva, perder el stream y volver ("Reconectando…" y vuelta a "En vivo"), y desvincular.
+- Escáner (`ScanFlowTest`, Robolectric con un `QrScanner` falso en `QrScanners.factory`): un QR de Atril empareja; cancelar deja la bienvenida sin mensajes; módulo no disponible abre el ingreso manual con su mensaje; un error y una excepción muestran el suyo; un QR ajeno, "Este código QR no es de Atril."; un segundo toque con el escáner abierto no abre otro.
+- `CrashLog`: un error no atrapado se guarda y sigue al handler anterior; el arranque siguiente ofrece el informe y después lo olvida.
 
 ### Capturas (Roborazzi)
 
@@ -138,6 +152,24 @@ En el MVP: los estados de "En vivo" (con clics pendientes, negro, oculta, últim
 ### Modo diagnóstico de la app (después del MVP)
 
 En Ajustes, cinco toques sobre la versión. Muestra host, IP, red, diferencia de reloj (5 pedidos a `/v1/health`, el de menor ida y vuelta), latencia publicación → pantalla de los últimos 50 cambios (p50 y p95), reconexiones y último error, con un botón "Copiar informe".
+
+## Cliente web
+
+Desde `web/`: `npm run lint`, `npm test`, `npm run build` y `npm run e2e` (necesita `npx playwright install webkit` una vez y el SDK de .NET).
+
+### Vitest
+
+- `LiveReducer`: show con captura, contador, clics y siguiente; sin captura y host anterior sin `screen`; negro y blanco; fin del show; PowerPoint cerrado u ocupado durante el show; esperando PowerPoint y show; oculta y última; conectando antes del primer snapshot.
+- Avisos de reconexión a los 3 s y a los 60 s; formato del cronómetro.
+- `LiveStream`: primer `state`, backoff del protocolo con espera entre la mitad y el total del paso, muerto a los 35 s, `ping` como señal de vida, 401 en la prueba frena para siempre, reconexión inmediata al volver a primer plano, cuál es el primer estado de cada conexión, y una prueba vieja no corta la conexión nueva.
+- `HostClock`: sin muestras vale 0; ignora el primer snapshot de cada conexión y las horas ilegibles; mediana de las últimas 10.
+- Emparejamiento: sin respuesta, "offline" a los 10 s.
+- `isIpad`: iPad por user agent, iPadOS en modo escritorio por el toque, y ni Mac ni PC.
+- QR: código de 6 dígitos y solo nombres `.local`; salto al nombre si `/v1/health` responde, quedarse en la IP si no o si tarda más de 2,5 s, y no saltar si ya está ahí.
+
+### Playwright (WebKit, iPad gen 7 horizontal y vertical)
+
+`playwright.config.ts` levanta el DemoServer (`--web dist`, código `123456`, puerto 47911; control en 47912). Un recorrido: "Seguir en Safari igual", código, Bloqueo automático, En vivo, clics pendientes, negro, blanco, una captura que no baja ("Sin vista en vivo" y vuelve sola), A+ y A− que sobreviven a recargar, reconexión (tecla `d` y `/v1/events` abortado), fin del show, desvincular; y otro con un código incorrecto. Las capturas de cada corrida van a `web/test-results/screenshots/` (en CI, el artifact `web-screenshots`). Las versionadas de `web/e2e/screenshots/` se actualizan a propósito con `$env:ATRIL_RECORD = '1'; npm run e2e` y se revisan a ojo; no se comparan píxel a píxel.
 
 ## Checklists manuales
 
@@ -183,3 +215,17 @@ El agente maneja el celular por `adb` (instalar, abrir, `input tap` sobre coorde
 16. CPU y RAM de Atril durante 5 minutos de show (Administrador de tareas), anotadas en el PR.
 17. Retardo clic → proyector: filmar con el S25 a 240 fps el LED del clicker y la pantalla proyectada, diez clics con Atril abierto y diez con Atril cerrado; anotar la CPU de `POWERPNT.EXE` en los dos casos.
 18. Si la tablet no ve la notebook pero el diagnóstico dice que `/v1/health` local responde: revisar el firewall del antivirus o el aislamiento de clientes del Wi-Fi (probar con el hotspot de un celular).
+
+### D — Primera vez en el iPad del pastor
+
+1. iPad: Ajustes → General → Información → anotar la versión. Con menos de 12, avisarle al agente antes de seguir.
+2. iPad y notebook en la misma Wi-Fi. En la notebook: ícono de Atril → "Conectar un dispositivo" → "iPad o navegador".
+3. Cámara del iPad apuntando al QR → tocar el aviso: se abre Safari con "Agregá Atril a la pantalla de inicio". Anotar si la barra de Safari dice `<nombre>.local` (el iPad encontró la notebook por su nombre) o la IP. Si la Cámara no lee el QR, escribir en Safari `http://` y la IP que muestra la ventana, con `:47900`.
+4. Compartir → "Agregar a inicio" → "Agregar". Abrir Atril desde el ícono nuevo: se ve sin la barra de Safari.
+5. Escribir el código de la notebook. En el paso que sigue: Ajustes → Pantalla y brillo → Bloqueo automático → Nunca, y "Listo".
+6. F5 en la notebook: "EN PANTALLA" y "COMPLETA" con la 1, "Diapositiva 1 de N", SIGUE y NOTAS. Girar el iPad: se acomoda en horizontal y vertical.
+7. Diapositiva con animaciones: "Faltan N clics" baja con cada clic y "EN PANTALLA" muestra cada paso.
+8. A+ dos veces, cerrar Atril en el iPad (deslizar hacia arriba) y abrirlo: mismo tamaño de notas y sin pedir el código.
+9. Salir de Atril en la notebook desde la bandeja y abrirlo a los 20 s: el iPad muestra "Reconectando…" y vuelve solo. Bloquear el iPad un minuto y desbloquearlo: vuelve enseguida.
+10. 15 minutos de show sin tocar el iPad: la pantalla no se apaga.
+11. Si algo falla, una captura del iPad (botón de encendido + subir volumen, o + inicio) y el informe de "Diagnóstico…" de la notebook para el agente.

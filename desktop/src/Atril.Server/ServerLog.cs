@@ -7,6 +7,9 @@ internal static partial class ServerLog
     [LoggerMessage(EventId = 100, Level = LogLevel.Warning, Message = "Rejected request from non-local address {RemoteAddress}")]
     public static partial void RejectedNetwork(ILogger logger, System.Net.IPAddress? remoteAddress);
 
+    [LoggerMessage(EventId = 109, Level = LogLevel.Warning, Message = "Rejected request with foreign origin {Origin}")]
+    public static partial void RejectedOrigin(ILogger logger, string origin);
+
     [LoggerMessage(EventId = 101, Level = LogLevel.Information, Message = "Paired device {DeviceId} ({DeviceName}) from {RemoteAddress}")]
     public static partial void Paired(ILogger logger, string deviceId, string deviceName, System.Net.IPAddress remoteAddress);
 
