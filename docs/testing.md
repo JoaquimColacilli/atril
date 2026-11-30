@@ -42,7 +42,7 @@ Desde v0.2.0 no se prueba a mano en el celular ni en ningún otro dispositivo (J
 - Ids: `h_` y `p_` + 16 hex; el de presentación cambia si cambia cualquiera de sus entradas.
 - `QrPayload`: arma y parsea, escapa el nombre, admite varias `ip`.
 - Filtro de red: cada rango permitido, IPv4 mapeada en IPv6 y una pública rechazada.
-- `ScreenTarget.FitSlide`: 4:3 en una ventana 16:9 recorta los costados; 16:9 en 4:3 recorta arriba y abajo; en un segundo monitor con coordenadas negativas; con la misma proporción no cambia; con una proporción inválida (0, negativa, NaN, infinito) tampoco.
+- `ScreenTarget.FitSlide`: 4:3 en una ventana 16:9 recorta los costados; 16:9 en 4:3 recorta arriba y abajo; en un segundo monitor con coordenadas negativas; con la misma proporción no cambia; barras de menos de 5 px (1366×768, 1360×768, 1920×1082) no se recortan; con un resto impar el píxel de más queda abajo; con una proporción inválida (0, negativa, NaN, infinito) no cambia.
 - Test de arquitectura: referencias permitidas entre proyectos.
 
 ### Servidor
@@ -96,7 +96,7 @@ La PC de Joaco no tiene PowerPoint, así que el adaptador se prueba de verdad en
 - Si PowerPoint no está abierto, lo abre solo para la prueba y lo cierra al final. Si está abierto sin presentaciones (lo abrió una persona), se engancha por la ROT como en el culto y al final pide cerrarlo con la X para verificar que `POWERPNT.EXE` termina en menos de 10 s.
 - Arma por COM una presentación temporal (6 diapositivas 16:9, la 3 con 3 animaciones, la 5 oculta, notas con acentos, saltos de línea y emojis), corre el show con el mismo actor del host y prueba: enganche, metadatos y notas, inicio, avanzar, clics, oculta, negro, blanco, última, fin, salida, exportación de las 6 imágenes, eventos recibidos (ADR-0009), cierre y que `POWERPNT.EXE` termine.
 - Mide la latencia `View.Next()` → snapshot con y sin una exportación en curso, y la duración de cada exportación.
-- Vista en vivo (ADR-0011): captura la ventana del show (tamaño, posición, milisegundos de captura y de JPEG, y si salió negra, que es la señal para sumar Desktop Duplication); verifica el recorte a la diapositiva (las barras que quedan afuera son negras y la diapositiva no); mide, después de un clic, cuándo llega la primera captura y cuándo se queda quieta; y hace 4 rondas de clics (una de calentamiento) midiendo la CPU de Atril y de PowerPoint. Falla si Atril pasa del 2 % de media o del 15 % de pico.
+- Vista en vivo (ADR-0011): captura la ventana del show (tamaño, posición, milisegundos de captura y de JPEG, y si salió negra, que es la señal para sumar Desktop Duplication); verifica el recorte a la diapositiva (las barras que quedan afuera son negras, sin mirar los 2 px junto a la diapositiva, y la diapositiva no; sin proporción, FALLA); mide, después de un clic, cuándo llega la primera captura y cuándo se queda quieta; y hace 4 rondas de clics (una de calentamiento) midiendo la CPU de Atril y de PowerPoint. Falla si Atril pasa del 2 % de media o del 15 % de pico.
 - Escribe `logs\selftest-<fecha>.txt` con OK o FALLA por paso, sus milisegundos, la versión y bitness de PowerPoint y cuántos eventos llegaron, y lo muestra en una ventana al terminar. Sale con 0 si todo dio OK y con 1 si algo falló.
 
 ### Rendimiento del host
@@ -133,7 +133,7 @@ El log del host registra, por cambio de diapositiva, los milisegundos entre el e
 | Estados | Conectando, Esperando PowerPoint, Esperando show, En vivo con clics pendientes, En vivo sin notas, notas largas, negro, blanco, en pausa, oculta, última, terminó, reconectando, imagen pendiente, incompatible; bienvenida, buscando, sin resultados, código, código incorrecto, demasiados intentos, permiso de red local |
 | Modos de vista | 50/50 (el de los estados de arriba), 70/30 desde EN PANTALLA y desde COMPLETA, ampliado de cada panel, en teléfono vertical y tablet horizontal; ampliado reconectando en tablet; 70/30 y ampliado con letra a 2,0 en teléfono; tablet vertical en 50/50, 70/30 y ampliado; 70/30 en teléfono horizontal |
 | Proporción y notas | Mazo 4:3 (`desktop/assets/demo-4x3`) en 50/50, 70/30 desde cada panel y ampliado; notas largas con "Siguen más notas ↓" |
-| Zoom | 2× movido en 70/30 (tablet), 1,5× en teléfono y 2× en el ampliado (tablet) |
+| Zoom | 2× movido en 70/30 (tablet), 1,5× en teléfono, 2× en el ampliado (tablet) y 3× sobre "Terminó la presentación" (el aviso no se agranda); NOTAS oculta en teléfono |
 | Dispositivos | Teléfono vertical 411×891 dp, teléfono horizontal 891×411 dp, tablet horizontal 1280×800 dp, tablet vertical 800×1280 dp |
 | Fuente | Escala 1,0 y 1,5; además 2,0 en "En vivo" en teléfono |
 | Tema | Normal; alto contraste en "En vivo" teléfono y tablet |
@@ -145,7 +145,7 @@ En el MVP: los estados de "En vivo" (con clics pendientes, negro, oculta, últim
 ### Interacción
 
 - Una pulsación larga muestra los controles y se ocultan a los 4 s sin uso; un toque no hace nada.
-- Zoom (Robolectric): en 1× no hay flechas y "Alejar" está apagado; "Acercar" sube de a un nivel hasta 3× y ahí se apaga; "Restablecer zoom" vuelve a 1×; mantener "Mover abajo" sigue moviendo hasta el borde, donde se apaga, sin mostrar la barra de controles; el ampliado tiene sus propios controles. La barra de controles ya no tiene "Letra −" ni "Letra +".
+- Zoom (Robolectric): en 1× no hay flechas y "Alejar" está apagado; "Acercar" sube de a un nivel hasta 3× y ahí se apaga; "Restablecer zoom" vuelve a 1×; mantener "Mover abajo" sigue moviendo hasta el borde, donde se apaga, sin mostrar la barra de controles; el ampliado tiene sus propios controles y ahí "Acercar" no se mueve al aparecer las flechas; un mantener que se sale del botón no se traga el toque siguiente. La barra de controles ya no tiene "Letra −" ni "Letra +".
 - Modos de vista (Robolectric): solo el selector tocado último queda seleccionado; cada selector elige para su panel; en el ampliado, "Salir de la vista ampliada" se ve y sale; la pulsación larga muestra los controles fuera del ampliado y no dentro.
 - Ningún gesto cambia de diapositiva.
 - El contador tiene `liveRegion` educada y se anuncia como "Diapositiva 6 de 23".
@@ -174,7 +174,7 @@ Desde `web/`: `npm run lint`, `npm test`, `npm run build` y `npm run e2e` (neces
 - `isIpad`: iPad por user agent, iPadOS en modo escritorio por el toque, y ni Mac ni PC.
 - Modos de vista (`view.ts`): los mismos casos que `ViewModesTest` de Android.
 - Zoom (`zoom.ts`): niveles de 1× a 3×; alejar recentra; cada flecha mueve un 20 % de lo visible; tope en los bordes; en 1× no se mueve; al cambiar de nivel la vista queda adentro; restablecer; cambio de diapositiva arriba al centro; la transformación CSS.
-- Layout (`layout.ts`): en 1080×810, 810×1080, 1180×820, 1024×768 y 1366×1024, con 4:3 y 16:9 y los tres modos, todo entra y las diapositivas quedan lo más grandes posible; además los mismos casos sueltos que `SlideLayoutTest`.
+- Layout (`layout.ts`): en 1080×810, 810×1080, 1180×820, 1024×768 y 1366×1024, con 4:3 y 16:9 y los tres modos, todo entra y las diapositivas quedan lo más grandes posible; además los mismos casos sueltos que `SlideLayoutTest`. `fitLayout` deja igual los cinco tamaños y, en ventanas bajas (844×390, 700×500 y 1024×400), calcula un alto mayor para que las diapositivas no bajen de 80.
 - Recarga por versión (`update.ts`): recarga si el host tiene otra versión, no si coincide, una sola vez por versión, nada sin versión; lectura de `host.version` de `/v1/hello`.
 - QR: código de 6 dígitos y solo nombres `.local`; salto al nombre si `/v1/health` responde, quedarse en la IP si no o si tarda más de 2,5 s, y no saltar si ya está ahí.
 
@@ -190,7 +190,7 @@ Desde `web/`: `npm run lint`, `npm test`, `npm run build` y `npm run e2e` (neces
 
 El zoom tiene otro: acercar dos veces aplica 2× solo al panel marcado, aparecen las flechas, "Mover abajo" mueve, la diapositiva siguiente mantiene el nivel y vuelve arriba, "Restablecer" vuelve a 1×, el ampliado tiene sus controles y al recargar arranca en 1×.
 
-`layout.spec.ts` levanta un segundo DemoServer con el mazo 4:3 (`--demo ../desktop/assets/demo-4x3`, puerto 47913) y recorre 1080×810, 810×1080, 1180×820, 1024×768 y 1366×1024, con 4:3 y 16:9, notas cortas y largas, en 50/50, 70/30 desde cada panel y ampliado, con y sin zoom. En cada caso comprueba que la página no scrollea, que el contador, SIGUE (de al menos 120 de alto) y NOTAS entran enteros, que ninguna diapositiva pisa el contador, SIGUE o NOTAS, y que los controles de zoom entran y no tapan ninguna diapositiva. Guarda una captura de cada caso en `web/test-results/layout/`; las de 1080×810 y 810×1080 se versionan en `web/e2e/screenshots/layout/`.
+`layout.spec.ts` levanta un segundo DemoServer con el mazo 4:3 (`--demo ../desktop/assets/demo-4x3`, puerto 47913) y recorre 1080×810, 810×1080, 1180×820, 1024×768 y 1366×1024, con 4:3 y 16:9, notas cortas y largas, en 50/50, 70/30 desde cada panel y ampliado, con y sin zoom. En cada caso comprueba que la página no scrollea, que el contador, SIGUE (de al menos 120 de alto) y NOTAS entran enteros, que ninguna diapositiva pisa el contador, SIGUE o NOTAS, y que los controles de zoom entran y no tapan ninguna diapositiva. Guarda una captura de cada caso en `web/test-results/layout/`; las de 1080×810 y 810×1080 se versionan en `web/e2e/screenshots/layout/`. Las diapositivas y el contador, SIGUE y NOTAS se miden contra la caja `.slides` (que recorta), y el zoom contra su columna. Otro test abre una ventana de 844×390: la página no scrollea, las diapositivas no bajan de 80 y la vista scrollea adentro.
 
 Otro test simula que la notebook tiene otra versión y comprueba que, al cortar el stream, la página se recarga sola, y que no se recarga de nuevo por la misma versión. Las pruebas que reconectan devuelven en `/v1/hello` la versión del build, para que no recarguen. Las capturas de cada corrida van a `web/test-results/screenshots/` (en CI, el artifact `web-screenshots`). Las versionadas de `web/e2e/screenshots/` se actualizan a propósito con `$env:ATRIL_RECORD = '1'; npm run e2e` y se revisan a ojo; no se comparan píxel a píxel.
 

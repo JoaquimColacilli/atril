@@ -90,10 +90,10 @@ La app decide por el `type` del problema, nunca por su `title` o `detail`.
 - Debajo del panel angosto: "Diapositiva 6 de 23" con "Faltan 2 clics", SIGUE (la miniatura entera, de al menos 120 de alto) y los controles de zoom. Debajo del ancho: NOTAS. En 50/50, el primer grupo va a la izquierda y NOTAS a la derecha. SIGUE y el zoom van uno al lado del otro si entran; si no, el zoom va debajo.
 - Todo entra sin scroll y sin cortar nada. Si falta alto, las diapositivas se achican lo justo para que entren el contador, SIGUE y el zoom; NOTAS usa el resto y scrollea adentro, con "Siguen más notas ↓".
 - Todos los marcos (paneles, SIGUE y ampliado) usan la proporción de la presentación (`aspectRatio`: 4:3, 16:9 u otra), nunca un 16:9 fijo.
-- El cálculo es el mismo en el iPad (`web/src/layout.ts`) y en la tablet (`SlideLayout.kt`), en las dos orientaciones. En Android vale desde 600 dp en el lado corto; si con esa ventana una diapositiva quedara de menos de 80 dp o SIGUE de menos de 120, se usa el diseño del teléfono.
+- El cálculo es el mismo en el iPad (`web/src/layout.ts`) y en la tablet (`SlideLayout.kt`), en las dos orientaciones. En Android vale desde 600 dp en el lado corto; si con esa ventana una diapositiva quedara de menos de 80 dp o SIGUE de menos de 120, se usa el diseño del teléfono. En la web, en una ventana muy baja (otro navegador, o el iPad en una ventana), las diapositivas no bajan de 80 px: la vista scrollea adentro.
 - En el iPad respeta las zonas seguras (`env(safe-area-inset-*)`) y mide el alto con `100dvh`.
 - "EN PANTALLA" nunca muestra la exportación: sin captura queda el marco vacío con "Sin vista en vivo", porque la completa adelantaría contenido.
-- La captura de "EN PANTALLA" llega recortada a la diapositiva: el host recorta la ventana del show al rectángulo de la presentación (tamaño de la ventana y `aspectRatio`), sin las barras negras de los costados o de arriba y abajo.
+- La captura de "EN PANTALLA" llega recortada a la diapositiva: el host recorta la ventana del show al rectángulo de la presentación (tamaño de la ventana y `aspectRatio`), sin las barras negras de los costados o de arriba y abajo. Barras de menos de 5 píxeles en total no se recortan.
 - Entre capturas no hay parpadeo: la anterior queda hasta que la nueva está decodificada y cambia con el mismo fundido de 160 ms.
 - "Faltan N clics" solo aparece si la diapositiva tiene animaciones pendientes: avisa que el próximo clic no cambia de diapositiva. Con uno: "Falta 1 clic". Su línea queda reservada, así nada salta.
 
@@ -222,7 +222,8 @@ Para leer de cerca una parte de la diapositiva sin cambiar de modo.
 - Las transiciones duran 150 ms, sin animación si el sistema pide reducir el movimiento (web) o con la escala de animaciones del sistema (Android).
 - Al cambiar de diapositiva se mantiene el nivel y la vista vuelve arriba al centro.
 - Solo botones: ni pellizcar ni arrastrar. Mantener apretado un botón del zoom no muestra la barra de controles.
-- En el ampliado, los controles van en la fila de arriba, entre el contador y "50/50", "70/30" y "Salir"; si no entran (teléfono), bajan a otra línea.
+- En el ampliado, los controles van en la fila de arriba, entre el contador y "50/50", "70/30" y "Salir"; si no entran (teléfono), bajan a otra línea. Las flechas también tienen su lugar reservado ahí, así "Acercar" no se mueve al aparecer.
+- El zoom solo agranda la imagen: los avisos ("Terminó la presentación", negro, blanco) quedan siempre a la vista. Con el teclado, si el botón usado se apaga (o desaparece con "Restablecer"), el foco pasa a la otra lupa.
 - No se guarda: la app siempre arranca en 1×.
 
 | Botón | Etiqueta para VoiceOver y TalkBack |

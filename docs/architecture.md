@@ -244,9 +244,9 @@ Las firmas exactas se toman de la documentación oficial al compilar contra API 
 | `src/device.ts` | Si es un iPad (también con iPadOS en modo escritorio), para registrarse como "iPad" o "Navegador" |
 | `src/qr.ts` | Lectura de `?code` y `?name`, y salto al nombre `.local` si resuelve |
 | `src/storage.ts` | `localStorage`: id del dispositivo, host vinculado, modo de vista y pasos ya vistos; `sessionStorage`: la versión por la que ya recargó |
-| `src/view.ts` | Reductor de los modos de vista: panel y modo (50/50, 70/30, ampliado), con el modo anterior para "Salir", pesos de cada panel, marca y qué se guarda (ux.md)
-| `src/layout.ts` | Cálculo del layout (función pura): dónde van los dos marcos, el contador con SIGUE y el zoom, y NOTAS, para que todo entre sin scroll |
-| `src/zoom.ts` | Reductor del zoom: niveles, movimiento con tope en los bordes, vuelta arriba al cambiar de diapositiva y la transformación CSS | |
+| `src/view.ts` | Reductor de los modos de vista: panel y modo (50/50, 70/30, ampliado), con el modo anterior para "Salir", pesos de cada panel, marca y qué se guarda (ux.md) |
+| `src/layout.ts` | Cálculo del layout (función pura): dónde van los dos marcos, el contador con SIGUE y el zoom, y NOTAS, para que todo entre sin scroll; si con la ventana una diapositiva quedara de menos de 80, calcula un alto mayor y la vista scrollea adentro (`fitLayout`) |
+| `src/zoom.ts` | Reductor del zoom: niveles, movimiento con tope en los bordes, vuelta arriba al cambiar de diapositiva y la transformación CSS |
 | `src/update.ts` | Recarga cuando, al reconectar, `GET /v1/hello` trae otra versión del host que la del build (una vez por versión) |
 | `src/strings.ts` | Todos los textos de la UI |
 | `src/ui/` | `App` (qué pantalla va), `Install`, `Pair`, `Live` (mide el área, el contador y los encabezados, y posiciona todo con `layout.ts`), `Zoom` (lupas, nivel y joystick que repite al mantener), `ViewModes` (selector de cada panel y barra del ampliado) y piezas comunes. El ampliado es el mismo panel con `position: fixed`, así no se recargan las imágenes; su barra va adentro del panel y la caja de la diapositiva se mide con `getBoundingClientRect`. Lo tapado lleva `aria-hidden` |
