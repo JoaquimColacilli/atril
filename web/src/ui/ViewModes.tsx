@@ -1,31 +1,10 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import type { Connection, ReconnectNotice, SlidesView } from '../live';
 import { text } from '../strings';
 import type { Mode, Size } from '../view';
-
-export interface Viewport {
-  width: number;
-  height: number;
-}
-
-function currentViewport(): Viewport {
-  return { width: window.innerWidth, height: window.innerHeight };
-}
-
-export function useViewport(): Viewport {
-  const [viewport, setViewport] = useState(currentViewport);
-  useEffect(() => {
-    const update = () => setViewport(currentViewport());
-    window.addEventListener('resize', update);
-    window.addEventListener('orientationchange', update);
-    return () => {
-      window.removeEventListener('resize', update);
-      window.removeEventListener('orientationchange', update);
-    };
-  }, []);
-  return viewport;
-}
+import type { Zoom, ZoomAction } from '../zoom';
+import { ZoomControls } from './Zoom';
 
 function ExpandIcon() {
   return (
@@ -70,7 +49,7 @@ function tone(connection: Connection): string {
   return connection === 'unpaired' ? 'danger' : 'warning';
 }
 
-export function ExpandedBar({ view, connection, notice, onChoose, onExit }: { view: SlidesView; connection: Connection; notice: ReconnectNotice; onChoose: (mode: Mode) => void; onExit: () => void }) {
+export function ExpandedBar({ view, connection, notice, zoom, onZoom, onChoose, onExit }: { view: SlidesView; connection: Connection; notice: ReconnectNotice; zoom: Zoom; onZoom: (action: ZoomAction) => void; onChoose: (mode: Mode) => void; onExit: () => void }) {
   const exit = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (exit.current !== null) {
@@ -89,6 +68,7 @@ export function ExpandedBar({ view, connection, notice, onChoose, onExit }: { vi
         {view.paused ? <span class="chip warning">{text.paused}</span> : null}
         {view.busy ? <span class="chip warning">{text.busy}</span> : null}
       </div>
+      <ZoomControls zoom={zoom} shape="inline" onZoom={onZoom} />
       <div class="expanded-actions">
         <button type="button" class="bar-mode" aria-label={text.modeEvenLabel} onClick={() => onChoose('even')}>
           {text.modeEven}
