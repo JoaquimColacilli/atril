@@ -14,8 +14,24 @@ export interface WebDevice {
 }
 
 const PROBE_TIMEOUT = 4000;
+const PAIR_TIMEOUT = 10000;
 
-export async function pair(code: string, device: WebDevice): Promise<PairOutcome> {
+function within<T>(request: Promise<T>, timeoutMs: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), timeoutMs);
+  });
+  return Promise.race([request, timeout]).then((value) => {
+    clearTimeout(timer);
+    return value;
+  });
+}
+
+export function pair(code: string, device: WebDevice): Promise<PairOutcome> {
+  return within(requestPairing(code, device), PAIR_TIMEOUT, { result: 'offline', host: null });
+}
+
+async function requestPairing(code: string, device: WebDevice): Promise<PairOutcome> {
   try {
     const response = await fetch('/v1/pair', {
       method: 'POST',
@@ -37,14 +53,11 @@ export async function pair(code: string, device: WebDevice): Promise<PairOutcome
 }
 
 export function probe(): Promise<ProbeResult> {
-  const timeout = new Promise<ProbeResult>((resolve) => {
-    setTimeout(() => resolve('offline'), PROBE_TIMEOUT);
-  });
   const request = fetch('/v1/state', { credentials: 'same-origin', cache: 'no-store' }).then(
     (response): ProbeResult => (response.status === 401 ? 'unauthorized' : response.ok ? 'ok' : 'offline'),
     (): ProbeResult => 'offline',
   );
-  return Promise.race([request, timeout]);
+  return within(request, PROBE_TIMEOUT, 'offline');
 }
 
 export async function unpair(): Promise<void> {
