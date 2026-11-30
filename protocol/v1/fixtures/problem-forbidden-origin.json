@@ -1,0 +1,5 @@
+{
+  "type": "urn:atril:problem:forbidden-origin",
+  "title": "El pedido viene de otra página",
+  "status": 403
+}

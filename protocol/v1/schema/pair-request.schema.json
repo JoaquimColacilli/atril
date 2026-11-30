@@ -15,7 +15,7 @@
       "properties": {
         "id": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 63 },
-        "platform": { "enum": ["android"] },
+        "platform": { "enum": ["android", "web"] },
         "appVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$" }
       }
     }

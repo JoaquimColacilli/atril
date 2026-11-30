@@ -13,6 +13,7 @@
         "urn:atril:problem:too-many-attempts",
         "urn:atril:problem:unauthorized",
         "urn:atril:problem:forbidden-network",
+        "urn:atril:problem:forbidden-origin",
         "urn:atril:problem:incompatible-protocol",
         "urn:atril:problem:not-found",
         "urn:atril:problem:internal"

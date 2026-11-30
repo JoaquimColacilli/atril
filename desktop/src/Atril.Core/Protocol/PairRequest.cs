@@ -11,4 +11,7 @@ public enum DevicePlatform
 {
     [JsonStringEnumMemberName("android")]
     Android,
+
+    [JsonStringEnumMemberName("web")]
+    Web,
 }
